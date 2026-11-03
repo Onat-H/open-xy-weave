@@ -131,12 +131,28 @@ inline Transposition transposition(i32 semitones) {
 }
 
 // f * ratio, saturating at Plaits' maximum frequency.
-inline u32 transpose(u32 f, const Transposition& t) {
+// f * ratio, saturating at limit (Plaits' maximum frequency unless given).
+inline u32 transpose(u32 f, const Transposition& t, u32 limit = kMaxFrequency) {
     if (f > kMaxFrequency) f = kMaxFrequency;
     const u32 scaled = static_cast<u32>(mul(static_cast<i32>(f), t.mantissa));  // f * 2^fraction / 2
     if (t.shift <= 0) return t.shift <= -31 ? 0 : scaled >> -t.shift;
-    if (t.shift >= 31 || scaled > (kMaxFrequency >> t.shift)) return kMaxFrequency;
+    if (t.shift >= 31 || scaled > (limit >> t.shift)) return limit;
     return scaled << t.shift;
+}
+
+// A440 at 44.1 kHz, the reference for Plaits' absolute pitches.
+const u32 kA4 = 42852281u;
+
+// The MIDI note of a frequency at 44.1 kHz, Q16 (Plaits' note), to about
+// a thousandth of a semitone.
+inline i32 midi_note(u32 frequency) {
+    if (frequency == 0) frequency = 1;
+    const u32 shift = static_cast<u32>(__builtin_clz(frequency));
+    const u32 normal = frequency << shift;  // 2^31..2^32 - 1
+    const u32 index = (normal >> 26) & 31u, weight = (normal >> 10) & 0xffffu;
+    const i32 a = kLog2[index], b = kLog2[index + 1];
+    const i32 log2 = (static_cast<i32>(31 - shift) << 16) + a + static_cast<i32>((static_cast<u32>(b - a) * weight) >> 16);
+    return 69 * 65536 + (log2 - 1661526) * 12;  // log2(kA4) = 25.3528 in Q16
 }
 
 // stmlib::ParameterInterpolator over a 16-sample chunk: a linear ramp from the
@@ -159,9 +175,8 @@ struct BlockRamp {
     i32 from, to;  // Q31
     i32 at(unsigned chunk) const { return from + (to - from) / static_cast<i32>(kChunks) * static_cast<i32>(chunk + 1); }
     // The last chunk lands on the target exactly.
-    u32 pulse_width(unsigned chunk) const {
-        return static_cast<u32>(chunk + 1 == kChunks ? to : at(chunk)) << 1;
-    }
+    i32 value(unsigned chunk) const { return chunk + 1 == kChunks ? to : at(chunk); }
+    u32 pulse_width(unsigned chunk) const { return static_cast<u32>(value(chunk)) << 1; }
     void retarget(i32 target, bool jump) {
         from = jump ? target : to;
         to = target;
@@ -178,6 +193,14 @@ inline i32 lerp14(const i16* table, u32 index, u32 weight) {
     return a * 65536 + mul((b - a) * 65536, static_cast<i32>(weight << 15));
 }
 
-// Plaits' Sine(phase) of a Q32 phase, Q30.
-inline i32 sine(u32 phase) { return lerp15(kSine, phase >> 23, (phase >> 7) & 0xffffu); }
+// Plaits' Sine(phase) of a Q32 phase, Q30: its table, linearly interpolated.
+inline i32 sine(u32 phase) {
+    const u32 index = phase >> 23;
+    const i32 a = kSine[index], b = kSine[index + 1];
+    return a + mul(b - a, static_cast<i32>(((phase >> 7) & 0xffffu) << 15));
+}
+
+// Plaits' SinePM: the sine a phase modulation of pm cycles (Q29, within +-4)
+// away, Q30.
+inline i32 sine_pm(u32 phase, i32 pm) { return sine(phase + static_cast<u32>(pm) * 8u); }
 }  // namespace weave

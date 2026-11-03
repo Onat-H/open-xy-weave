@@ -15,7 +15,8 @@
 namespace {
 const int kSamples = 48 * kBlock;  // the settling time and one window
 const int kSettle = 1024;           // parameter ramps and the first edges
-const char* const kNames[2] = {"virtual analog", "waveshaping"};
+const int kModelCount = 4;
+const char* const kNames[kModelCount] = {"virtual analog", "waveshaping", "fm", "grain"};
 
 // The port plays the frequency upstream actually renders for this note, so
 // that only the engines differ.
@@ -23,17 +24,31 @@ unsigned increment_of(double hz) {
     return static_cast<unsigned>(upstream_frequency(hz / 44100.0) * 4294967296.0 + 0.5);
 }
 
-// Signal to error, dB, over samples [from, to). A near-silent reference (two
-// equal oscillators cancelling, say) counts as -20 dBFS, so rounding there is
-// not a failure.
+// Signal to error of the AC parts, dB, over samples [from, to). A
+// near-silent reference (two equal oscillators cancelling, say) counts as
+// -20 dBFS, so rounding there is not a failure. dc() checks the means.
+double mean(const std::vector<float>& x, int from, int to) {
+    double sum = 0.0;
+    for (int i = from; i < to; ++i) sum += x[i];
+    return sum / (to - from);
+}
+
 double snr(const std::vector<float>& reference, const std::vector<float>& port, int from, int to) {
+    const double r = mean(reference, from, to), p = mean(port, from, to);
     double signal = 0.0, error = 0.0;
     for (int i = from; i < to; ++i) {
-        signal += double(reference[i]) * reference[i];
-        error += double(reference[i] - port[i]) * (reference[i] - port[i]);
+        const double a = reference[i] - r, b = port[i] - p;
+        signal += a * a;
+        error += (a - b) * (a - b);
     }
     signal = std::max(signal, 0.01 * (to - from));
     return error < 1e-30 ? 200.0 : 10.0 * std::log10(signal / error);
+}
+
+// The difference of the means, full scale 1. A DC blocker still settling
+// after a note's first chunk (Grain at 55 Hz) leaves a few thousandths.
+double dc(const std::vector<float>& reference, const std::vector<float>& port, int from, int to) {
+    return std::fabs(mean(reference, from, to) - mean(port, from, to));
 }
 
 void fft(std::vector<std::complex<double> >& x) {
@@ -155,11 +170,28 @@ int oscillator(char** argv) {
     return 0;
 }
 
+// compare chaos <model> <hz> <harmonics> <timbre> <morph>: upstream against
+// itself a millionth sharper, as compare measures the port; how sensitive
+// the setting is to rounding.
+int chaos(char** argv) {
+    const int model = std::atoi(argv[2]);
+    const double frequency = std::atof(argv[3]) / 44100.0;
+    const float controls[3] = {float(std::atof(argv[4])), float(std::atof(argv[5])), float(std::atof(argv[6]))};
+    std::vector<float> a_out(kSamples), a_aux(kSamples), b_out(kSamples), b_aux(kSamples);
+    upstream_render(model, frequency, controls, kSamples, a_out.data(), a_aux.data());
+    upstream_render(model, frequency * (1.0 + 1e-6), controls, kSamples, b_out.data(), b_aux.data());
+    std::printf("upstream vs itself 1e-6 sharper: OUT %.1f dB, AUX %.1f dB\n",
+                snr(a_out, b_out, kSettle, kSettle + kWindow), snr(a_aux, b_aux, kSettle, kSettle + kWindow));
+    return 0;
+}
+
 int main(int argc, char** argv) {
     if (argc > 8 && std::string(argv[1]) == "dump") return dump(argv);
+    if (argc > 6 && std::string(argv[1]) == "chaos") return chaos(argv);
     if (argc > 8 && std::string(argv[1]) == "osc") return oscillator(argv);
     // compare [limit [floor [verbose]]]: every signal at least limit dB
-    // (default 40) as a waveform, coincident syncs at least floor (default 20).
+    // (default 40) as a waveform, or as a spectrum where FM feedback is
+    // chaotic; coincident syncs at least floor (default 20).
     const double limit = argc > 1 ? std::atof(argv[1]) : 40.0;
     const double floor = argc > 2 ? std::atof(argv[2]) : 20.0;
     const bool verbose = argc > 3 && std::string(argv[3]) == "verbose";
@@ -167,8 +199,9 @@ int main(int argc, char** argv) {
     const float steps[] = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f};
     std::vector<float> ref_out(kSamples), ref_aux(kSamples), out(kSamples), aux(kSamples);
     bool pass = true;
-    for (int model = 0; model < 2; ++model) {
-        std::vector<double> waveform, spectral, coincident;
+    for (int model = 0; model < kModelCount; ++model) {
+        std::vector<double> waveform, spectral, coincident, sensitive;
+        double worst_dc = 0.0;
         char worst_case[200] = "";
         double worst = 1e9;
         for (double hz : notes) {
@@ -180,14 +213,31 @@ int main(int argc, char** argv) {
                 const double wo = snr(ref_out, out, kSettle, kSettle + kWindow);
                 const double wa = snr(ref_aux, aux, kSettle, kSettle + kWindow);
                 const bool synced = model == 0 && coincident_sync(hz / 44100.0, h, t);
-                waveform.push_back(wo);
-                (synced ? coincident : waveform).push_back(wa);
-                spectral.push_back(spectral_snr(ref_out, out));
-                spectral.push_back(spectral_snr(ref_aux, aux));
+                // FM at a high index with strong feedback (morph near either
+                // end) is chaotic: upstream a millionth sharper already
+                // differs from itself by 50 to 60 dB, and rounding grows the
+                // same way. Its spectrum is held to the limit instead.
+                const bool chaotic = model == 2 && t >= 0.75f && (m <= 0.25f || m >= 0.75f);
+                const double so = spectral_snr(ref_out, out), sa = spectral_snr(ref_aux, aux);
+                // Held to the floor or to their spectra, coincident syncs and chaotic FM keep their DC too.
+                const double dc_out = dc(ref_out, out, kSettle, kSettle + kWindow);
+                const double dc_aux = dc(ref_aux, aux, kSettle, kSettle + kWindow);
+                if (!chaotic) worst_dc = std::max(worst_dc, synced ? dc_out : std::max(dc_out, dc_aux));
+                if (verbose && (synced ? dc_out : std::max(dc_out, dc_aux)) > 0.005 && !chaotic)
+                    std::printf("  DC %.4f/%.4f: %.0f Hz, h %.2f, t %.2f, m %.2f\n", dc_out, dc_aux, hz, h, t, m);
+                if (chaotic) {
+                    sensitive.push_back(so);
+                    sensitive.push_back(sa);
+                } else {
+                    waveform.push_back(wo);
+                    (synced ? coincident : waveform).push_back(wa);
+                }
+                spectral.push_back(so);
+                spectral.push_back(sa);
                 if (verbose && std::min(wo, wa) < limit)
-                    std::printf("  OUT %5.1f dB, AUX %5.1f dB%s: %.0f Hz, h %.2f, t %.2f, m %.2f\n",
-                                wo, wa, synced ? " (coincident sync)" : "", hz, h, t, m);
-                const double low = synced ? wo : std::min(wo, wa);
+                    std::printf("  OUT %5.1f dB, AUX %5.1f dB%s: %.0f Hz, h %.2f, t %.2f, m %.2f\n", wo, wa,
+                                synced ? " (coincident sync)" : chaotic ? " (chaotic FM)" : "", hz, h, t, m);
+                const double low = chaotic ? limit : synced ? wo : std::min(wo, wa);
                 if (low < worst) {
                     worst = low;
                     std::snprintf(worst_case, sizeof(worst_case),
@@ -205,9 +255,15 @@ int main(int argc, char** argv) {
         if (!coincident.empty())
             std::printf("  %zu AUX signals at coincident sync: worst %.1f dB, median %.1f dB\n", coincident.size(),
                         coincident.front(), coincident[coincident.size() / 2]);
-        pass = pass && waveform.front() >= limit && (coincident.empty() || coincident.front() >= floor);
+        std::sort(sensitive.begin(), sensitive.end());
+        if (!sensitive.empty())
+            std::printf("  %zu chaotic FM signals, as spectra: worst %.1f dB, median %.1f dB\n", sensitive.size(),
+                        sensitive.front(), sensitive[sensitive.size() / 2]);
+        std::printf("  largest DC difference %.4f of full scale\n", worst_dc);
+        pass = pass && waveform.front() >= limit && (coincident.empty() || coincident.front() >= floor) &&
+               (sensitive.empty() || sensitive.front() >= limit) && worst_dc <= 0.01;
     }
-    std::printf(pass ? "PASS: every signal at least %.0f dB, coincident syncs at least %.0f dB\n"
-                     : "FAIL: a signal below %.0f dB, or a coincident sync below %.0f dB\n", limit, floor);
+    std::printf(pass ? "PASS: every signal at least %.0f dB, coincident syncs at least %.0f dB, DC within 1%%\n"
+                     : "FAIL: a signal below %.0f dB, a coincident sync below %.0f dB or DC beyond 1%%\n", limit, floor);
     return pass ? 0 : 1;
 }

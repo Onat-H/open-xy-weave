@@ -5,8 +5,8 @@
 
 namespace weave {
 const unsigned kFoldIntervals = 4096;
-// Plaits lut_sine over one cycle, Q15.
-extern const opxy::i16 kSine[513];
+// Plaits lut_sine over one cycle, Q30.
+extern const opxy::i32 kSine[513];
 // Plaits' Hermite-interpolated wavefolders over index 0..1, Q14.
 extern const opxy::i16 kFold[4097];
 extern const opxy::i16 kFold2[4097];
@@ -15,4 +15,9 @@ extern const opxy::i16 kWaveshapers[5][257];
 // 2^(i/256) and 2^(i/65536), Q30.
 extern const opxy::i32 kExp2[256];
 extern const opxy::i32 kExp2Fine[257];
+// log2(1 + i/32), Q16.
+extern const opxy::i32 kLog2[33];
+// Plaits' FM ratio quantizer, semitones Q16, and 4x downsampler taps, Q31.
+extern const opxy::i32 kFmRatio[130];
+extern const opxy::i32 kFir4x[4];
 }  // namespace weave

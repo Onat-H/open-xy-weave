@@ -11,7 +11,9 @@
         "kind": "enum",
         "labels": [
           "va",
-          "wshp"
+          "wshp",
+          "fm",
+          "grain"
         ]
       },
       "display": "enum"
@@ -92,24 +94,73 @@
       "aux": 1
     },
     "Soft Fold": {
-      "model": 0.75,
+      "model": 0.375,
       "harmonics": 0.5,
       "timbre": 0.35,
       "morph": 0.5,
       "aux": 0
     },
     "Hard Fold": {
-      "model": 0.75,
+      "model": 0.375,
       "harmonics": 0.2,
       "timbre": 0.85,
       "morph": 0.8,
       "aux": 0
     },
     "Bell Fold": {
-      "model": 0.75,
+      "model": 0.375,
       "harmonics": 0.5,
       "timbre": 0.6,
       "morph": 0.5,
+      "aux": 1
+    },
+    "Electric Piano": {
+      "model": 0.625,
+      "harmonics": 0.39,
+      "timbre": 0.35,
+      "morph": 0.5,
+      "aux": 0
+    },
+    "Glass Bell": {
+      "model": 0.625,
+      "harmonics": 0.73,
+      "timbre": 0.45,
+      "morph": 0.55,
+      "aux": 0
+    },
+    "Growl FM": {
+      "model": 0.625,
+      "harmonics": 0.39,
+      "timbre": 0.6,
+      "morph": 0.15,
+      "aux": 0
+    },
+    "Sub FM": {
+      "model": 0.625,
+      "harmonics": 0.39,
+      "timbre": 0.4,
+      "morph": 0.5,
+      "aux": 1
+    },
+    "Vowel": {
+      "model": 0.875,
+      "harmonics": 0.55,
+      "timbre": 0.55,
+      "morph": 0.3,
+      "aux": 0
+    },
+    "Breath": {
+      "model": 0.875,
+      "harmonics": 0.2,
+      "timbre": 0.45,
+      "morph": 0.6,
+      "aux": 0
+    },
+    "Z Sweep": {
+      "model": 0.875,
+      "harmonics": 0.4,
+      "timbre": 0.6,
+      "morph": 0.7,
       "aux": 1
     }
   },
@@ -124,7 +175,7 @@
       "stateAlignment": 4,
       "paths": 2,
       "points": 64,
-      "nodes": 107,
+      "nodes": 110,
       "texts": 16,
       "palette": 4
     }

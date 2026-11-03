@@ -1,5 +1,5 @@
 // The loom (tools/panel.py draws it). Each element carries the grey of the
-// header column whose control moves it: the frame is the model, the warp
+// header column whose control moves it: the frame's top beam is the model, the warp
 // Harmonic, the shuttle Timbre and the weft Morph. The weft is the sound: the
 // selected model's own engine, rendered here at a display frequency whenever
 // a control changes, OUT as a thread and AUX as beads. A note sends the
@@ -9,7 +9,7 @@
 
 namespace weave {
 // Node numbers, as tools/panel.py lays out the artwork.
-const u32 kBar = 2, kBeamFlat = 10, kBeamArch = 11, kClothBeam = 12, kPosts = 13;
+const u32 kBar = 2, kBeamFlat = 10, kBeamArch = 11, kClothBeam = 12, kPosts = 13, kBeamDouble = 107, kBeamComb = 109;
 const u32 kWarp = 15, kWarpCount = 34, kFabric = 49, kFabricRows = 7, kBeads = 56, kBeadCount = 32;
 const u32 kOver = 88, kOverCount = 8, kShuttle = 96, kShuttleParts = 8, kArcs = 104, kArcCount = 3;
 // Palette entries: the weft heard and not heard, as a thread and as beads.
@@ -29,11 +29,6 @@ const i32 kSettle = 154;  // the shuttle's run, Q10 seconds (0.15 s)
 const u32 kDisplayFrequency = 67108864u;
 const u32 kTameFrequency = 5356535u;
 
-union Engines {
-    VirtualAnalogEngine virtual_analog;
-    WaveshapingEngine waveshaping;
-};
-
 opxy::i16 q13(i32 q29) {
     const i32 v = q29 >> 16;
     return static_cast<opxy::i16>(clamp(v, -16384, 16383));
@@ -42,16 +37,13 @@ opxy::i16 q13(i32 q29) {
 // One settling block, then two cycles at every other sample.
 void render_waves(DisplayState& state, u32 model, const Controls& controls) {
     Engines engine;
-    if (model == kVirtualAnalog) engine.virtual_analog.init();
-    else engine.waveshaping.init();
+    engine_init(engine, model);
     i32 out[kChunk], aux[kChunk];
     u32 n = 0;
     for (u32 block = 0; block < 3; ++block) {
-        if (model == kVirtualAnalog) engine.virtual_analog.prepare(controls);
-        else engine.waveshaping.prepare(controls, kTameFrequency);
+        engine_prepare(engine, model, controls, kTameFrequency);
         for (u32 chunk = 0; chunk < kChunks; ++chunk) {
-            if (model == kVirtualAnalog) engine.virtual_analog.render(chunk, kDisplayFrequency, out, aux, true, true);
-            else engine.waveshaping.render(chunk, kDisplayFrequency, out, aux, true, true);
+            engine_render(engine, model, chunk, kDisplayFrequency, out, aux, true, true);
             if (block == 0) continue;
             for (u32 i = 0; i < kChunk; i += 2, ++n) {
                 state.out[n] = q13(out[i]);
@@ -81,20 +73,36 @@ void ribbon(Frame::path_type& path, const i32* ys, u32 first, i32 origin, u32 ke
     path.key = key;
 }
 
-// Harmonic spreads the warp: va doubles each thread as the detune grows;
-// wshp spaces the threads by the selected waveshaper's curve.
-i32 warp_x(u32 model, i32 harmonics, u32 k) {
-    if (model == kVirtualAnalog) {
-        const i32 gap = (absolute(harmonics - kOne30) >> 20) * 5;  // 0..5 px, Q10
-        return (40 + 25 * static_cast<i32>(k / 2)) * draw::unit + (k & 1 ? gap / 2 : -gap / 2);
+// Harmonic moves the warp. va and grain double each thread as their two
+// oscillators part (detune, formant ratio); wshp spaces the threads by the
+// selected waveshaper's curve; fm shows four threads per harmonic of its
+// modulator's ratio. Fills xs (Q10) and returns how many threads show.
+u32 warp(u32 model, i32 harmonics, i32* xs) {
+    if (model == kWaveshaping) {
+        const i32 shape = mul(harmonics, 2147429960);  // * 3.9999 / 4, as the engine selects
+        const u32 table = static_cast<u32>(shape >> 29), shape_weight = static_cast<u32>(shape >> 13) & 0xffffu;
+        for (u32 k = 0; k < kWarpCount; ++k) {
+            const u32 position = static_cast<u32>(minimum(static_cast<i32>(k * (256u << 16) / (kWarpCount - 1)), (256 << 16) - 1));
+            const i32 a = lerp15(kWaveshapers[table], position >> 16, position & 0xffffu);
+            const i32 b = lerp15(kWaveshapers[table + 1], position >> 16, position & 0xffffu);
+            const i32 curve = a + mul(b - a, static_cast<i32>(shape_weight << 15));  // Q30, -1..1
+            xs[k] = 240 * draw::unit + (curve >> 20) * 205;
+        }
+        return kWarpCount;
     }
-    const i32 shape = mul(harmonics, 2147429960);  // * 3.9999 / 4, as the engine selects
-    const u32 table = static_cast<u32>(shape >> 29), shape_weight = static_cast<u32>(shape >> 13) & 0xffffu;
-    const u32 position = minimum(static_cast<i32>(k * (256u << 16) / (kWarpCount - 1)), (256 << 16) - 1);
-    const i32 a = lerp15(kWaveshapers[table], position >> 16, position & 0xffffu);
-    const i32 b = lerp15(kWaveshapers[table + 1], position >> 16, position & 0xffffu);
-    const i32 curve = a + mul(b - a, static_cast<i32>(shape_weight << 15));  // Q30, -1..1
-    return 240 * draw::unit + (curve >> 20) * 205;
+    if (model == kFm) {
+        // The engine's quantized ratio, as a multiple of the note in Q24.
+        const u32 h = static_cast<u32>(harmonics), index = h >> 24;
+        const i32 a = kFmRatio[index], b = kFmRatio[index + 1];
+        const u32 multiple = transpose(1u << 24, transposition(a + mul(b - a, static_cast<i32>(((h >> 8) & 0xffffu) << 15))), 1u << 30);
+        const u32 count = static_cast<u32>(clamp(static_cast<i32>((4 * multiple + (1u << 23)) >> 24), 2, kWarpCount));
+        for (u32 k = 0; k < count; ++k) xs[k] = (40 + static_cast<i32>(400 * k / (count - 1))) * draw::unit;
+        return count;
+    }
+    const i32 gap = (absolute(harmonics - kOne30) >> 20) * 5;  // 0..5 px, Q10
+    for (u32 k = 0; k < kWarpCount; ++k)
+        xs[k] = (40 + 25 * static_cast<i32>(k / 2)) * draw::unit + (k & 1 ? gap / 2 : -gap / 2);
+    return kWarpCount;
 }
 }  // namespace
 
@@ -108,7 +116,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     char values[8][draw::header_capacity];
     for (u32 i = 0; i < 8; ++i) draw::header_amount(values[i], draw::header_capacity, input.slots[i]);
     const u32 model = model_from(input.slots[0]);
-    const char* const models[kModels] = {"va", "wshp"};
+    const char* const models[kModels] = {"va", "wshp", "fm", "grain"};
     draw::copy(values[0], draw::header_capacity, models[model]);
     const opxy::u8 slots[2][4] = {{0, 1, 2, 3}, {4, 1, 2, 3}};
     draw::page_header(state.header, input, frame, titles, values, kBar, slots);
@@ -171,17 +179,30 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         draw::place(frame, kBeads + j, sample_x(i), y, draw::unit, bead_shade, draw::fill_and_stroke);
     }
 
-    // The frame shows the model; the warp, Harmonic.
-    draw::place(frame, model == kVirtualAnalog ? kBeamFlat : kBeamArch, 20 * draw::unit, 44 * draw::unit, draw::unit, 0, draw::keep);
-    draw::hide(frame, model == kVirtualAnalog ? kBeamArch : kBeamFlat);
+    // The frame shows the model by its top beam; the warp, Harmonic.
+    const u32 beams[kModels][2] = {{kBeamFlat, kBeamFlat}, {kBeamArch, kBeamArch},
+                                   {kBeamDouble, kBeamDouble + 1}, {kBeamComb, kBeamComb}};
+    const i32 beam_y[5] = {44 * draw::unit, 44 * draw::unit, 44 * draw::unit, 49 * draw::unit + 410, 44 * draw::unit};
+    for (u32 other = 0; other < kModels; ++other)
+        if (other != model) {
+            draw::hide(frame, beams[other][0]);
+            draw::hide(frame, beams[other][1]);
+        }
+    draw::place(frame, beams[model][0], 20 * draw::unit, beam_y[model == kFm ? 2 : 0], draw::unit, 0, draw::keep);
+    draw::place(frame, beams[model][1], 20 * draw::unit, beam_y[model == kFm ? 3 : 0], draw::unit, 0, draw::keep);
     draw::place(frame, kClothBeam, 20 * draw::unit, 178 * draw::unit, draw::unit, 0, draw::keep);
     draw::place(frame, kPosts, 20 * draw::unit, 48 * draw::unit, draw::unit, 0, draw::keep);
     draw::place(frame, kPosts + 1, 455 * draw::unit, 48 * draw::unit, draw::unit, 0, draw::keep);
-    for (u32 k = 0; k < kWarpCount; ++k)
-        draw::place(frame, kWarp + k, warp_x(model, controls.harmonics, k), 50 * draw::unit, draw::unit, 0, draw::keep);
+    i32 warp_xs[kWarpCount];
+    const u32 threads = warp(model, controls.harmonics, warp_xs);
+    for (u32 k = 0; k < kWarpCount; ++k) {
+        if (k < threads) draw::place(frame, kWarp + k, warp_xs[k], 50 * draw::unit, draw::unit, 0, draw::keep);
+        else draw::hide(frame, kWarp + k);
+    }
     // Every fourth warp thread passes over the weft where it is woven.
     for (u32 m = 0; m < kOverCount; ++m) {
-        const i32 x = warp_x(model, controls.harmonics, 2 + 4 * m);
+        const u32 k = 2 + 4 * m;
+        const i32 x = k < threads ? warp_xs[k] : -draw::unit;
         if (x < kLeft * draw::unit || x > kRight * draw::unit || x > tail) {
             draw::hide(frame, kOver + m);
             continue;

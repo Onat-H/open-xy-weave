@@ -31,6 +31,9 @@
 <path id="weave_node_12" transform="matrix(1 0 0 1 20 178)" d="M0,0 L440,0 L440,6 L0,6 Z" fill="#323232" stroke="#323232" stroke-width="0.5"/>
 <path id="weave_node_13" transform="matrix(1 0 0 1 20 48)" d="M0,0 L5,0 L5,136 L0,136 Z" fill="#323232" stroke="#323232" stroke-width="0.5"/>
 <path id="weave_node_14" transform="matrix(1 0 0 1 455 48)" d="M0,0 L5,0 L5,136 L0,136 Z" fill="#323232" stroke="#323232" stroke-width="0.5"/>
+<path id="weave_node_107" transform="matrix(1 0 0 1 20 44)" d="M0,0 L440,0 L440,2.6 L0,2.6 Z" fill="#323232" stroke="#323232" stroke-width="0.5"/>
+<path id="weave_node_108" transform="matrix(1 0 0 1 20 49.4)" d="M0,0 L440,0 L440,2.6 L0,2.6 Z" fill="#323232" stroke="#323232" stroke-width="0.5"/>
+<path id="weave_node_109" transform="matrix(1 0 0 1 20 44)" d="M0,0 L440,0 L440,4 L435,9 L430,4 L425,9 L420,4 L415,9 L410,4 L405,9 L400,4 L395,9 L390,4 L385,9 L380,4 L375,9 L370,4 L365,9 L360,4 L355,9 L350,4 L345,9 L340,4 L335,9 L330,4 L325,9 L320,4 L315,9 L310,4 L305,9 L300,4 L295,9 L290,4 L285,9 L280,4 L275,9 L270,4 L265,9 L260,4 L255,9 L250,4 L245,9 L240,4 L235,9 L230,4 L225,9 L220,4 L215,9 L210,4 L205,9 L200,4 L195,9 L190,4 L185,9 L180,4 L175,9 L170,4 L165,9 L160,4 L155,9 L150,4 L145,9 L140,4 L135,9 L130,4 L125,9 L120,4 L115,9 L110,4 L105,9 L100,4 L95,9 L90,4 L85,9 L80,4 L75,9 L70,4 L65,9 L60,4 L55,9 L50,4 L45,9 L40,4 L35,9 L30,4 L25,9 L20,4 L15,9 L10,4 L5,9 L0,4 Z" fill="#323232" stroke="#323232" stroke-width="0.5"/>
 <!-- Warp, harmonic #646464: 34 threads, paired for va. -->
 <path id="weave_node_15" transform="matrix(1 0 0 1 40 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
 <path id="weave_node_16" transform="matrix(1 0 0 1 40 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>

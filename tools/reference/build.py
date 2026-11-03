@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 UPSTREAM = ROOT / 'local' / 'upstream'
 HERE = Path(__file__).resolve().parent / 'plaits'
 EURORACK = ['plaits/dsp/engine/virtual_analog_engine.cc', 'plaits/dsp/engine/waveshaping_engine.cc',
-            'plaits/resources.cc']
+            'plaits/dsp/engine/fm_engine.cc', 'plaits/dsp/engine/grain_engine.cc', 'plaits/resources.cc']
 STMLIB = ['dsp/units.cc']
 
 
@@ -47,6 +47,17 @@ def main():
         sys.exit('stmlib/dsp/units.h changed: review the exact-pitch override')
     (exact / 'units.h').write_text(units.replace(
         quantized, '  return powf(2.0f, (pitch_integral - 128 + pitch_fractional) / 12.0f);'), encoding='utf-8')
+    # Plaits' absolute pitches (Grain's formant, FM's note-based taming) are
+    # in Hz at its 47,872 Hz rate; Weave's at 44.1 kHz. The reference runs at
+    # 44.1 kHz, so both play the same Hz in the same cycles per sample.
+    rate = out / 'exact' / 'plaits' / 'dsp'
+    rate.mkdir(parents=True, exist_ok=True)
+    dsp = (eurorack / 'plaits' / 'dsp' / 'dsp.h').read_text(encoding='utf-8')
+    rates = ['static const float kSampleRate = 48000.0f;', 'static const float kCorrectedSampleRate = 47872.34f;']
+    if not all(r in dsp for r in rates):
+        sys.exit('plaits/dsp/dsp.h changed: review the 44.1 kHz override')
+    (rate / 'dsp.h').write_text(dsp.replace(rates[0], 'static const float kSampleRate = 44100.0f;').replace(
+        rates[1], 'static const float kCorrectedSampleRate = 44100.0f;'), encoding='utf-8')
     objects = []
     # Upstream as its makefile builds it for tests: float, warnings off.
     for source in [HERE / 'upstream.cpp', *(eurorack / s for s in EURORACK), *(stmlib / s for s in STMLIB)]:

@@ -1,5 +1,7 @@
 // Upstream Plaits engines (float), driven as Weave drives its port: a fixed
 // frequency in cycles per sample, constant controls, 16-sample renders.
+#include "plaits/dsp/engine/fm_engine.h"
+#include "plaits/dsp/engine/grain_engine.h"
 #include "plaits/dsp/engine/virtual_analog_engine.h"
 #include "plaits/dsp/engine/waveshaping_engine.h"
 #include "plaits/dsp/oscillator/oscillator.h"
@@ -15,6 +17,8 @@ namespace {
 char buffer[16384];
 plaits::VirtualAnalogEngine virtual_analog;
 plaits::WaveshapingEngine waveshaping;
+plaits::FMEngine fm;
+plaits::GrainEngine grain;
 }
 
 // The note whose NoteToFrequency is this frequency.
@@ -27,8 +31,8 @@ double upstream_frequency(double frequency) { return plaits::NoteToFrequency(not
 
 void upstream_render(int model, double frequency, const float controls[3], int samples, float* out, float* aux) {
     stmlib::BufferAllocator allocator(buffer, sizeof(buffer));
-    plaits::Engine* engine = model == 0 ? static_cast<plaits::Engine*>(&virtual_analog)
-                                        : static_cast<plaits::Engine*>(&waveshaping);
+    plaits::Engine* const engines[4] = {&virtual_analog, &waveshaping, &fm, &grain};
+    plaits::Engine* engine = engines[model];
     engine->Init(&allocator);
     engine->Reset();
     plaits::EngineParameters p;

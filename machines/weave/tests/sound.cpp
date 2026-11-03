@@ -21,6 +21,8 @@ void check(bool ok, const char* what) {
 }
 
 opxy::i32 q31(double x) { return x >= 1.0 ? 0x7fffffff : static_cast<opxy::i32>(x * 2147483648.0); }
+// The Model control at the middle of a model's choice.
+double model_value(int model) { return (model + 0.5) / weave::kModels; }
 opxy::u32 increment(double hz) { return static_cast<opxy::u32>(hz / 44100.0 * 4294967296.0); }
 
 struct Run {
@@ -66,27 +68,32 @@ Run run(double model, double h, double t, double m, double aux, double hz) {
     return r;
 }
 
-// Every control at 0, 0.5 and 1, both models, low and high notes: bounded
+// Every control at 0, 0.5 and 1, every model, low and high notes: bounded
 // to the declared peak and sounding. As in Plaits, virtual analog's AUX
 // cancels itself at harmonics 0.5 (no detune) with an octave-multiple sync,
-// and its narrowest notched saws (timbre 0, morph above 0.5) carry DC like
-// any narrow pulse; the DC check covers the symmetric shapes.
+// grain's OUT is nearly silent with its formant below the note and no bleed
+// (timbre 0, harmonics from 0.5); virtual analog's narrowest notched saws
+// (timbre 0, morph above 0.5) carry DC like any narrow pulse, and FM's phase
+// feedback (morph above 0.5) settles toward a fixed point, up to -0.8 of full
+// scale in Plaits too. The DC check covers the rest.
 void corners() {
     const double steps[] = {0.0, 0.5, 1.0};
     const double notes[] = {27.5, 440.0, 4186.0};
     double worst_peak = 0.0;
     bool sounding = true, centred = true;
-    for (int model = 0; model < 2; ++model)
+    for (int model = 0; model < weave::kModels; ++model)
         for (double hz : notes) for (double h : steps) for (double t : steps) for (double m : steps)
             for (double aux : steps) {
-                const Run r = run(model ? 0.75 : 0.0, h, t, m, aux, hz);
+                const Run r = run(model_value(model), h, t, m, aux, hz);
                 worst_peak = std::fmax(worst_peak, r.peak);
-                const bool cancels = model == 0 && h == 0.5 && aux == 1.0;
+                const bool cancels = (model == weave::kVirtualAnalog && h == 0.5 && aux == 1.0) ||
+                                     (model == weave::kGrain && t == 0.0 && h >= 0.5 && aux == 0.0);
                 if (r.rms < 0.005 && !cancels) {
                     sounding = false;
                     std::printf("  silent: model %d, %.1f Hz, h %.1f t %.1f m %.1f aux %.1f\n", model, hz, h, t, m, aux);
                 }
-                if ((model == 1 || m == 0.5) && std::fabs(r.dc) > 0.05) {
+                const bool dc_expected = (model == weave::kVirtualAnalog && m != 0.5) || (model == weave::kFm && m > 0.5);
+                if (!dc_expected && std::fabs(r.dc) > 0.05) {
                     centred = false;
                     std::printf("  dc %.3f: model %d, %.1f Hz, h %.1f t %.1f m %.1f aux %.1f\n", r.dc, model, hz, h, t, m, aux);
                 }
@@ -96,17 +103,21 @@ void corners() {
     check(centred, "a control corner has a DC offset above 5% of full scale");
 }
 
-// A saw (virtual analog, unison, morph 0.2) and a near-triangle (waveshaping
-// through its linear shaper) play the note within 5 cents.
+// A saw (virtual analog, unison, morph 0.2), a near-triangle (waveshaping
+// through its linear shaper) and a sine (FM without index) play the note
+// within 5 cents.
 void tuning() {
     const double notes[] = {55.0, 220.0, 440.0, 1760.0};
     for (double hz : notes) {
-        const Run va = run(0.0, 0.5, 0.0, 0.2, 0.0, hz);
-        const Run ws = run(0.75, 0.5, 0.0, 0.5, 0.0, hz);
+        const Run va = run(model_value(weave::kVirtualAnalog), 0.5, 0.0, 0.2, 0.0, hz);
+        const Run ws = run(model_value(weave::kWaveshaping), 0.5, 0.0, 0.5, 0.0, hz);
+        const Run fm = run(model_value(weave::kFm), 0.5, 0.0, 0.5, 0.0, hz);
         const double cents_va = 1200.0 * std::log2(va.hz / hz), cents_ws = 1200.0 * std::log2(ws.hz / hz);
-        if (std::fabs(cents_va) > 5.0 || std::fabs(cents_ws) > 5.0)
-            std::printf("  %.0f Hz: va %+.2f cents, wshp %+.2f cents\n", hz, cents_va, cents_ws);
-        check(std::fabs(cents_va) <= 5.0 && std::fabs(cents_ws) <= 5.0, "a note is out of tune");
+        const double cents_fm = 1200.0 * std::log2(fm.hz / hz);
+        const bool tuned = std::fabs(cents_va) <= 5.0 && std::fabs(cents_ws) <= 5.0 && std::fabs(cents_fm) <= 5.0;
+        if (!tuned)
+            std::printf("  %.0f Hz: va %+.2f, wshp %+.2f, fm %+.2f cents\n", hz, cents_va, cents_ws, cents_fm);
+        check(tuned, "a note is out of tune");
     }
 }
 
@@ -133,7 +144,7 @@ void behaviour() {
 
     bool bounded = true;
     for (unsigned block = 0; block < 2000; ++block) {
-        parameters[0] = (block / 50) & 1 ? q31(0.75) : 0;  // model changes every 50 blocks
+        parameters[0] = q31(model_value((block / 50) % weave::kModels));  // model changes every 50 blocks
         parameters[1] = q31((block % 97) / 96.0);
         parameters[2] = q31((block % 89) / 88.0);
         parameters[3] = q31((block % 83) / 82.0);

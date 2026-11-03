@@ -1,12 +1,11 @@
 // Weave's fixed-point engines, driven block by block as engine.cpp drives
 // them, before the per-model gains: OUT and AUX in Plaits' units.
-#include "engines.h"
+#include "core.h"
 
 #include "harness.h"
 
 namespace {
-weave::VirtualAnalogEngine virtual_analog;
-weave::WaveshapingEngine waveshaping;
+weave::Engines engine;
 
 weave::i32 q31(float x) {
     const double v = x * 2147483648.0;
@@ -16,15 +15,13 @@ weave::i32 q31(float x) {
 
 void port_render(int model, unsigned frequency, const float controls[3], int samples, float* out, float* aux) {
     const weave::Controls c = {q31(controls[0]), q31(controls[1]), q31(controls[2])};
-    if (model == 0) virtual_analog.init();
-    else waveshaping.init();
+    const weave::u32 m = static_cast<weave::u32>(model);
+    weave::engine_init(engine, m);
     weave::i32 o[kChunk], a[kChunk];
     for (int block = 0; block + kBlock <= samples; block += kBlock) {
-        if (model == 0) virtual_analog.prepare(c);
-        else waveshaping.prepare(c, frequency);
+        weave::engine_prepare(engine, m, c, frequency);
         for (unsigned chunk = 0; chunk < weave::kChunks; ++chunk) {
-            if (model == 0) virtual_analog.render(chunk, frequency, o, a, true, true);
-            else waveshaping.render(chunk, frequency, o, a, true, true);
+            weave::engine_render(engine, m, chunk, frequency, o, a, true, true);
             for (int i = 0; i < kChunk; ++i) {
                 out[block + chunk * kChunk + i] = o[i] / 536870912.0f;
                 aux[block + chunk * kChunk + i] = a[i] / 536870912.0f;

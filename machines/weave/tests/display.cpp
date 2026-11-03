@@ -18,6 +18,7 @@ void check(bool ok, const char* what) {
 }
 
 opxy::i32 q31(double x) { return x >= 1.0 ? 0x7fffffff : static_cast<opxy::i32>(x * 2147483648.0); }
+double model_value(int model) { return (model + 0.5) / weave::kModels; }
 
 bool distinct(const weave::Frame& frame) {
     for (unsigned p = 0; p < weave::Frame::path_count; ++p)
@@ -52,13 +53,13 @@ struct Screen {
     }
 };
 
-// Every control at 0, 0.5 and 1, both models, at rest and mid-run.
+// Every control at 0, 0.5 and 1, every model, at rest and mid-run.
 void corners() {
     const double steps[] = {0.0, 0.5, 1.0};
     bool valid = true, separate = true;
-    for (int model = 0; model < 2; ++model)
+    for (int model = 0; model < weave::kModels; ++model)
         for (double h : steps) for (double t : steps) for (double m : steps) for (double aux : steps) {
-            Screen screen(model ? 0.75 : 0.0, h, t, m, aux);
+            Screen screen(model_value(model), h, t, m, aux);
             screen.frames(2);
             valid = valid && opxy::draw::valid(screen.frame);
             separate = separate && distinct(screen.frame);
@@ -108,11 +109,27 @@ void controls() {
         for (unsigned a = 0; a < weave::kArcCount; ++a) shown += !hidden(screen.frame, weave::kArcs + a);
         check(shown == arcs, "the pull arcs do not count Timbre");
     }
-    Screen va(0.0, 0.5, 0.5, 0.5, 0.0), wshp(0.75, 0.5, 0.5, 0.5, 0.0);
-    va.frames(1);
-    wshp.frames(1);
-    check(!hidden(va.frame, weave::kBeamFlat) && hidden(va.frame, weave::kBeamArch), "va does not show the flat beam");
-    check(hidden(wshp.frame, weave::kBeamFlat) && !hidden(wshp.frame, weave::kBeamArch), "wshp does not show the arch");
+    // Each model shows its own beam, and only that one.
+    const unsigned beams[weave::kModels][2] = {{weave::kBeamFlat, weave::kBeamFlat}, {weave::kBeamArch, weave::kBeamArch},
+                                               {weave::kBeamDouble, weave::kBeamDouble + 1}, {weave::kBeamComb, weave::kBeamComb}};
+    for (int model = 0; model < weave::kModels; ++model) {
+        Screen screen(model_value(model), 0.5, 0.5, 0.5, 0.0);
+        screen.frames(1);
+        bool own = true;
+        for (int other = 0; other < weave::kModels; ++other)
+            for (unsigned b = 0; b < 2; ++b) own = own && hidden(screen.frame, beams[other][b]) == (other != model);
+        check(own, "a model does not show its own beam alone");
+    }
+    // FM's warp counts its ratio: more threads for a higher modulator.
+    Screen low(model_value(weave::kFm), 0.0, 0.5, 0.5, 0.0), high(model_value(weave::kFm), 1.0, 0.5, 0.5, 0.0);
+    low.frames(1);
+    high.frames(1);
+    unsigned low_threads = 0, high_threads = 0;
+    for (unsigned k = 0; k < weave::kWarpCount; ++k) {
+        low_threads += !hidden(low.frame, weave::kWarp + k);
+        high_threads += !hidden(high.frame, weave::kWarp + k);
+    }
+    check(low_threads < high_threads, "FM's warp does not count its ratio");
     Screen unison(0.0, 0.5, 0.5, 0.5, 0.0), detuned(0.0, 1.0, 0.5, 0.5, 0.0);
     unison.frames(1);
     detuned.frames(1);

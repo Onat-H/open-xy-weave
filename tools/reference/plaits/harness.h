@@ -1,6 +1,7 @@
 // The two renderers compare.cpp links: upstream Plaits (float) and Weave's
 // fixed-point port, each in its own translation unit. Controls are
 // harmonics, timbre and morph, 0..1; outputs are OUT and AUX in Plaits' units.
+// Models: 0 virtual analog, 1 waveshaping, 2 FM, 3 grain.
 #pragma once
 
 const int kChunk = 16;

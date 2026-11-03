@@ -1,6 +1,7 @@
 # Generates machines/weave/panel.svg.fragment: the loom. Every element below
 # the header carries the grey of the header column whose control moves it:
-#   model    #323232  the frame (a flat beam for va, an arch for wshp)
+#   model    #323232  the frame: its top beam flat (va), arched (wshp), doubled
+#                     (fm) or toothed (grain)
 #   harmonic #646464  the warp threads and the marks where they pass over the weft
 #   timbre   #969696  the shuttle and its pull arcs
 #   morph    #CDCDCD  the weft: OUT as a thread, AUX as beads; the fabric rows
@@ -96,6 +97,13 @@ def generate():
     lines.append(node(12, rect(0, 0, 440, 6), 20, 178, MODEL, MODEL, 0.5))
     lines.append(node(13, rect(0, 0, 5, 136), 20, 48, MODEL, MODEL, 0.5))
     lines.append(node(14, rect(0, 0, 5, 136), 455, 48, MODEL, MODEL, 0.5))
+    lines.append(node(107, rect(0, 0, 440, 2.6), 20, 44, MODEL, MODEL, 0.5))
+    lines.append(node(108, rect(0, 0, 440, 2.6), 20, 49.4, MODEL, MODEL, 0.5))
+    # A beam with 44 teeth hanging 5 px below it, one every 10 px.
+    comb = [(0, 0), (440, 0), (440, 4)]
+    for x in range(440, 0, -10):
+        comb += [(x - 5, 9), (x - 10, 4)]
+    lines.append(node(109, polygon(comb), 20, 44, MODEL, MODEL, 0.5))
     lines.append('<!-- Warp, harmonic #646464: 34 threads, paired for va. -->')
     for k in range(34):
         lines.append(node(WARP + k, rect(-0.6, 0, 0.6, 128), 40 + 25 * (k // 2), 50, HARMONIC, HARMONIC, 0.2))
