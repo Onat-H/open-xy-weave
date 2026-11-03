@@ -7,10 +7,19 @@
 #include "oscillators.h"
 
 namespace weave {
-// Plaits' HARMONICS, TIMBRE and MORPH, Q31.
+// Plaits' TRIG states (EngineParameters::trigger). Each Weave voice is one
+// note with its trigger patched: the note's first block rises, every block
+// while it sounds is high. Plaits' unpatched modes are not used.
+const u32 kTriggerRisingEdge = 1, kTriggerUnpatched = 2, kTriggerHigh = 4;
+
+// Plaits' HARMONICS, TIMBRE and MORPH, Q31; its trigger state for the block
+// and its accent (0.8 without a LEVEL input, as on the OP-XY), Q31.
 struct Controls {
     i32 harmonics, timbre, morph;
+    u32 trigger;
+    i32 accent;
 };
+const i32 kAccent = 1717986918;  // 0.8
 
 // Plaits 1.2's VirtualAnalogEngine (VA_VARIANT 2), "pair of classic waveforms".
 // OUT: a variable square (TIMBRE: width, then sync) plus a variable saw
@@ -144,7 +153,8 @@ class WaveshapingEngine {
         pw_.retarget(mul(c.morph, 966367642) + kOne30, !primed_);  // 0.5 + 0.45 morph
         // How rich the slope is, to tame the shaper and folder at high notes.
         const i32 slope = (3 << 16) + mul(absolute(c.morph - kOne30), 5 << 16);  // Q16: 3 + 5 |morph - 0.5|
-        const i32 shape_amount = absolute(c.harmonics - kOne30) * 2;
+        const i32 distance = absolute(c.harmonics - kOne30);
+        const i32 shape_amount = distance >= kOne30 ? kOne31 : distance * 2;  // |harmonics - 0.5| 2
         const i32 shape_attenuation = tame(f0, slope, kTame16);
         const i32 folder_richness = (3 << 16) + mul(mul(shape_amount, shape_attenuation), 5 << 16);
         const i32 folder_attenuation = tame(f0, static_cast<i32>((static_cast<i64>(slope) * folder_richness) >> 16), kTame12);

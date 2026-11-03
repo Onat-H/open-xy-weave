@@ -11,7 +11,8 @@ or endorsed by Mutable Instruments; the name is used only to credit the original
 
 ## Models
 
-So far four of Plaits' 24 models, in Plaits' own order:
+All 24 of Plaits 1.2's models: its green bank, its red bank, then the orange
+bank Plaits 1.2 added (Plaits itself lists that one first).
 
 | Model | Plaits | Harmonic | Timbre | Morph | Aux |
 | --- | --- | --- | --- | --- | --- |
@@ -19,13 +20,37 @@ So far four of Plaits' 24 models, in Plaits' own order:
 | **wshp** | Waveshaping oscillator | Waveshaper: inverse tan, inverse sine, linear, bump, double bump | Wavefolder gain | Slope symmetry | A sine through a second, asymmetric folder |
 | **fm** | Two-operator FM | The modulator's ratio, in musical steps from an octave down to three up | Index | Feedback: on the modulator's frequency below 50, on its phase above | A sub-oscillator an octave down, modulated by the carrier |
 | **grain** | Granular formant oscillator | The second grainlet's formant, two octaves either way; below 50 the carrier bleeds through | Formant frequency | Carrier shape | The Z oscillator: a formant above the note (Timbre), its mode (Harmonic), its contour (Morph) |
+| **add** | Harmonic oscillator (additive, 24 partials) | Bumps rippling across the spectrum | The spectrum's peak | Its slope, from broad to a single partial | Eight organ drawbars: harmonics 1, 2, 3, 4, 6, 8, 10, 12 |
+| **wtbl** | Wavetable oscillator (8 x 8 x 4 waves) | The bank, blended; above 50 the banks again in reverse, stepping from wave to wave | Row | Column | OUT quantized to 32 levels |
+| **chord** | Chords (four notes) | The chord: octave, fifth, sus4, minor, m7, m9, m11, 69, M9, M7, major | Inversion and voicing, up to about three octaves | Organ registration, then voice by voice to wavetables | The root alone |
+| **speech** | Vowel and speech synthesis | Formant synth, SAM, LPC vowels, then five LPC word banks | Register and formant shift | The phoneme, vowel or word a note says | The glottal excitation |
+| **swarm** | Granular cloud (eight voices) | Spread of the voices' pitches, up to four octaves | Grain density | Grain size: from ever shorter grains to glides between random pitches | The voices as sines instead of saws |
+| **noise** | Filtered noise | Filter: low-pass through band-pass to high-pass; AUX's second band-pass away from the first | Clock rate of the sample and hold | Resonance | Two resonant band-passes |
+| **dust** | Particle noise | How far the band-passes stray from the note, up to four octaves | Density | Below 50 a diffusing reverb, above it the band-passes' resonance | The raw impulses |
+| **string** | Inharmonic string (Karplus-Strong) | Non-linearity: a curved bridge below 25, dispersion above | Brightness | Damping; from about 94 it rings on | The excitation burst |
+| **modal** | Modal resonator (24 modes) | Structure: partials compressed, harmonic, then stretched bells and plates | Brightness | Damping | The excitation impulse |
+| **kick** | Analog bass drum | Attack FM, then self FM and drive | Tone | Decay | A synthetic bass drum |
+| **snare** | Analog snare drum | Snappiness: the noise's share | Tone | Decay | A 909-style synthetic snare |
+| **hihat** | Analog hi-hat | Clocked noise in place of metallic noise | Filter cutoff | Decay | A more metallic hat |
+| **vcf** | Classic waveforms with filter | Resonance, none at 50, up to Q 48 at either end; a second stage below 65 | Cutoff, two octaves below the note to eight above | Saw, square, narrowing pulse; a sub-oscillator at either end | The first stage's high-pass |
+| **pd** | Phase distortion | The modulator's ratio, in FM's musical steps | Depth | Asymmetry | Phase modulation by the free-running modulator |
+| **6op 1**, **6op 2**, **6op 3** | Six-operator FM, Plaits' three factory banks | The patch, 32 a bank | Brightness: every modulator's level, up to 12 dB either way | Envelope speed, 16 times faster to 16 times slower | The same as OUT |
+| **terrain** | Wave terrain | The terrain: five formulas and three wavetable banks, blended | The path's radius | The path's centre | A sine phase-modulated by height and path |
+| **strmach** | String machine | The chord, as chord's | Filters, and the ensemble (dry at 50) | Registration, saw 8' to square 8' | The other channel's notes |
+| **chip** | Chiptune | The chord the arpeggio walks | The pattern: up, down, up and down or random, over one, two or four octaves | Square sync | An NES-style triangle bass |
 
 Page 1: **Model**, **Harmonic**, **Timbre**, **Morph**. Pressing any encoder
 switches to page 2, where **Aux** crossfades from Plaits' OUT (0) to its AUX
 output (100); Harmonic, Timbre and Morph repeat. Defaults are Plaits' knobs at
 noon on OUT. Each voice is one Plaits voice without its low-pass gate and
-envelope: the OP-XY's envelope, filter and level follow. The Model control's
-numbering changes as models are added, until the set is complete.
+envelope: the OP-XY's envelope, filter and level follow.
+
+Every note is Plaits with its TRIG input patched: the note's start is a
+trigger, held while the note sounds, so the drums, string, modal and 6-op
+strike or start their envelopes, speech says its word and chiptune steps its
+arpeggio (one arpeggio a track, stepping from note to note). LEVEL is
+unpatched, so accent is Plaits' 0.8. Each note restarts its engine with the
+smoothed controls already at their values, as a running Plaits holds them.
 
 ## Screen
 
@@ -35,8 +60,8 @@ header column whose control moves it, as stock OP-XY pages do:
 
 | Column | Grey | Element |
 | --- | --- | --- |
-| model | `#323232` | The frame's top beam: flat for va, arched for wshp, doubled for fm, toothed for grain |
-| harmonic | `#646464` | The warp: va and grain double each thread as their two oscillators part; wshp spaces the threads by the selected waveshaper's curve; fm shows four threads per harmonic of its modulator's ratio |
+| model | `#323232` | The frame's top beam, one shape a model: flat (va), arched (wshp), doubled (fm), toothed (grain), drawbars (add), terraces walking the banks 0 1 2 3 3 2 1 0 (wtbl), a rising triad (chord), syllables (speech), leaning hairs (swarm), a jagged edge (noise), sparse needles (dust), a taut string (string), bells (modal), a drum shell (kick), snare wires (snare), cymbals (hihat), a resonant low-pass curve (vcf), bent cosines (pd), six operators with the bank's first one, two or three raised (6op), hills (terrain), a row of strings (strmach), a square wave (chip) |
+| harmonic | `#646464` | The warp: va and grain double each thread as their two oscillators part; wshp spaces the threads by the selected waveshaper's curve; fm shows four threads per harmonic of its modulator's ratio; add gathers them into bumps; wtbl shows eight threads per bank it reads, paired where the banks step; the later models part their threads as va does |
 | timbre | `#969696` | The shuttle, with one to three pull arcs as Timbre rises |
 | morph | `#CDCDCD` | The weft: OUT as a thread, AUX as beads, and the fabric |
 
@@ -47,6 +72,9 @@ or filled (beads); the other thin or hollow. A note sends the shuttle across
 in 0.15 s, an exponential ease-out that weaves the wave in behind it, and adds a
 row of fabric; with reduced motion the shuttle stays at rest. The artwork is
 grayscale throughout, so the installer's grayscale option leaves it unchanged.
+
+The screen renders with an engine of its own, kept off the GUI's stack (the
+string's delay lines make it 3.4 KB).
 
 ## Develop
 
@@ -68,6 +96,10 @@ points at every control corner, the shuttle's run, fabric rows, reduced motion,
 the pull arcs, the frame per model, the warp and which output is heard.
 `panel.svg.fragment`, `tables.h` and `tables.cpp` are generated: edit
 `tools/panel.py` or `tools/tables.py`, then run them (`--check` verifies).
+`tools/tables.py` holds the tables several engines share; each
+`tools/tables_<group>.py` adds those of its engines (chords, speech, noise,
+physical, drums, vcfpd, six_op, terrain_chip). `tools/reference/timing.cpp`
+times one voice block per model on the host (see its header).
 
 ### Comparison with upstream Plaits
 
@@ -81,12 +113,20 @@ python tools/panel.py --check           # machines/weave/panel.svg.fragment matc
 `build.py` compiles upstream Plaits' engines (float) and Weave's (fixed point)
 and renders both over 4 notes (55 Hz to 3.5 kHz) and every Harmonic, Timbre
 and Morph at 0, 0.25, 0.5, 0.75 and 1, sample by sample after the parameter
-ramps settle. The reference build changes two things, so both play the same
-frequencies: an exact `SemitonesToRatio` in place of Plaits' steps of 1/256
-semitone, and a 44.1 kHz sample rate in place of 47,872 Hz, since Plaits'
-absolute pitches (Grain's formant, FM's note-based taming) are in Hz.
+ramps settle; struck models (string, modal, the drums) from their first
+sample too. `build.py models=13,14` compares only those models. The
+reference build changes three things, so both play the same frequencies: an
+exact `SemitonesToRatio` in place of Plaits' steps of 1/256 semitone, a
+44.1 kHz sample rate in place of 47,872 Hz, since Plaits' absolute pitches
+(Grain's formant, FM's note-based taming, the filters) are in Hz, and the
+LPC speech synth clocked at 8 kHz there as on the module. Upstream is driven
+as Weave drives its engines: TRIG patched (a rising edge on the first render,
+high after it), accent 0.8, stmlib's random generator seeded as it starts,
+the 6-op models with their factory banks, speech's and chiptune's
+voice-level settings as Plaits' Voice sets them.
+
 Current results, signal to error of the waveforms' AC parts (the means differ
-by at most 0.08% of full scale):
+by at most 0.1% of full scale):
 
 | Model | Signals | Worst | Median |
 | --- | --- | --- | --- |
@@ -96,63 +136,166 @@ by at most 0.08% of full scale):
 | fm | 680 | 44.1 dB | 79.4 dB |
 | fm with chaotic feedback, as spectra | 320 | 41.6 dB | 70.6 dB |
 | grain | 1000 | 41.3 dB | 68.8 dB |
+| add | 1000 | 50.6 dB | 66.9 dB |
+| wtbl | 500 | 46.3 dB | 67.9 dB |
+| wtbl AUX, quantized | 500 | 29.8 dB | 45.9 dB |
+| chord | 1000 | 47.7 dB | 65.4 dB |
+| speech | 804 | 40.9 dB | 79.7 dB |
+| speech with LPC pulse jitter | 98 | 26.9 dB | 60.7 dB |
+| swarm | 998 | 50.5 dB | 80.1 dB |
+| noise | 979 | 40.2 dB | 79.2 dB |
+| swarm and noise after a float clock's step, as spectra | 23 | 26.3 dB | 37.8 dB |
+| dust | 1000 | 46.3 dB | 142.8 dB |
+| string | 1000 | 58.9 dB | 104.0 dB |
+| modal | 1000 | 69.2 dB | 96.7 dB |
+| kick | 1000 | 62.7 dB | 83.6 dB |
+| snare | 1000 | 72.9 dB | 101.3 dB |
+| hihat | 1000 | 54.7 dB | 95.1 dB |
+| vcf | 960 | 42.7 dB | 65.2 dB |
+| vcf AUX ringing at full resonance | 40 | 32.2 dB | 50.9 dB |
+| pd | 600 | 49.1 dB | 77.7 dB |
+| pd at deep modulation, as spectra | 400 | 42.6 dB | 73.2 dB |
+| 6op 1 | 984 | 56.0 dB | 88.6 dB |
+| 6op 2 | 914 | 40.7 dB | 89.4 dB |
+| 6op 3 | 978 | 45.3 dB | 91.5 dB |
+| 6op with chaotic feedback, as octave bands | 124 | 23.8 dB | 39.4 dB |
+| terrain | 1000 | 59.5 dB | 86.5 dB |
+| strmach | 1000 | 54.4 dB | 70.2 dB |
+| chip | 1000 | 44.7 dB | 74.4 dB |
 
-FM at a high index (Timbre from 75) with strong feedback (Morph up to 25 or
-from 75) is chaotic: upstream a millionth sharper already differs from itself
-by 50 to 60 dB, and rounding grows the same way, so those signals are compared
-as magnitude spectra.
+Every signal must reach 40 dB, except where upstream itself is that
+sensitive; those are classified narrowly, each with its own measure:
 
-At an exact integer sync ratio (Timbre 0, 50 and 100 on va's AUX, or both
-oscillators clamped at Plaits' maximum frequency) every slave wrap coincides
-with a reset. Whether Plaits band-limits that edge rests on float rounding;
-Weave always does, and its output there equals a sync a few millionths
-off the integer ratio. `build.py dump`/`osc`/`chaos` print single cases (see
-`compare.cpp`).
+- **Chaotic feedback.** FM at a high index (Timbre from 75) with strong
+  feedback (Morph up to 25 or from 75) is chaotic: upstream a millionth
+  sharper already differs from itself by 50 to 60 dB, and rounding grows the
+  same way, so those signals are compared as magnitude spectra. A 6-op
+  operator feeding back on itself is chaotic too. There a setting counts as
+  chaotic only where upstream, a millionth sharper or with Timbre a millionth
+  lower, falls below the limit against itself. Its spectra do not reproduce
+  even against upstream itself, so it is held to 20 dB on octave-band
+  spectra over five windows. One patch is classified without a probe:
+  6op 2's B.DRM-SNAR from Timbre 75, whose fixed-pitch operator neither probe
+  reaches.
+- **Coincident sync.** At an exact integer sync ratio (Timbre 0, 50 and 100 on
+  va's AUX, or both oscillators clamped at Plaits' maximum frequency) every
+  slave wrap coincides with a reset. Whether Plaits band-limits that edge
+  rests on float rounding. Weave always does, and its output there equals a
+  sync a few millionths off the integer ratio: held to 20 dB.
+- **Quantized AUX.** wtbl's AUX is OUT in 32 levels: a rounding near a level
+  boundary flips a whole level. Held to 20 dB, and to one level at most.
+- **LPC pulse jitter.** speech's LPC synth starts each glottal pulse on a 32nd
+  of an LPC sample. A setting counts only where upstream a millionth sharper
+  or flatter differs from itself by less than 40 dB. The port must come
+  within 3 dB of that, and reach 20 dB.
+- **Float clocks.** Plaits accumulates swarm's grain phases and noise's clock
+  phases in float, which drifts by up to 1e-5 of a cycle over the window.
+  Weave's do not drift. Now and then that moves a sample and hold's step by a
+  sample, or a swarm voice's renormalisation. A signal that meets the limit
+  for at least a quarter of the window, until then, is held to 20 dB as a
+  spectrum.
+- **Ringing and deep modulation.** At full resonance (Harmonic 0 or 100,
+  Timbre 100), vcf's high-pass AUX is the filter's ringing alone. pd's phase
+  gain at Timbre from 75 reaches 800 a cycle. In both, upstream's float drifts
+  32 to 47 dB (vcf) and 31 to 40 dB (pd) from a double-precision rendering of
+  the same code, about as far as the port is. vcf is held to 20 dB, pd to its
+  spectra.
+
+`build.py dump`/`osc`/`chaos` print single cases (see `compare.cpp`).
 
 ## Port fidelity
 
 - Phases and frequencies are Q32 integers, waveforms Q29/Q30, amounts and
-  gains Q31; polyBLEP residuals are stmlib's polynomials in integers.
+  gains Q31; polyBLEP residuals are stmlib's polynomials in integers. No
+  division runs per sample: reciprocals are tables with Newton steps, or one
+  division per chunk where a value changes.
 - Plaits renders 12-sample blocks at 48 kHz; Weave renders four 16-sample
   chunks per 64-sample block at 44.1 kHz. Controls are prepared once per block
   (the OP-XY's parameters change per block) and interpolate per sample over a
-  chunk, as Plaits interpolates over its block. Frequencies are in cycles per
-  sample; absolute pitches (Grain's formant, FM's taming) keep Plaits' Hz.
-  Per-sample constants (FM's feedback low-pass) keep Plaits' values.
-- Pulse widths, and Grain's carrier shape, bleed and Z mode, step toward
-  their target over a block's four chunks, so their divisions happen once per
-  chunk; Plaits interpolates them per sample.
+  chunk, as Plaits interpolates over its block; Plaits' per-render smoothing
+  runs per chunk. Frequencies are in cycles per sample; absolute pitches and
+  times (formants, filters, the LPC clock, envelopes) keep Plaits' Hz and
+  seconds.
+- Each Weave voice is one note: a Plaits voice whose engine restarts at the
+  note, with TRIG patched and its smoothed controls already settled. The
+  engines that keep a second voice for overlapping notes (6-op, string)
+  keep one; chiptune's arpeggio is the track's, stepped by every note.
+  Plaits' unpatched (sustained) modes are not ported.
+- Plaits' gains, its limiter for the models with a negative gain and its
+  codec clip follow each engine, as Plaits' ChannelPostProcessor; OUT then
+  crossfades to AUX. Output sits 6.8 dB below half scale, as Macro Osc's.
+- Engine outputs saturate at Q29's +-4 where Plaits' floats exceed it (the
+  lowest noise notes, particle's and chord's peaks): beyond the clip that
+  follows.
 - Edge positions use a cached reciprocal of the frequency instead of a
   division, except while the frequency moves by more than a sixteenth in a
-  chunk.
-- Plaits' Hermite-interpolated wavefolders are tabulated at 4,097 points and
-  read linearly; its sine table is kept, in Q30. Transposition is exact to
-  about 1e-9, a frequency's MIDI note to about 0.002 semitone.
-- FM keeps Plaits' 4x oversampling and its 8-tap downsampler, computed through
-  the taps' symmetry. Without feedback (Morph at 50) the feedback terms and
-  their low-pass are skipped.
-- Plaits' waveshaper wraps a slope overshooting 1.0 to its table's start, a
-  full-scale click; Weave holds the table's end.
-- The output of each channel is clipped as Plaits' codec clips it, then OUT
-  crossfades to AUX. Output sits 6.8 dB below half scale, as Macro Osc's.
+  chunk. Pulse widths, and grain's carrier shape, bleed and Z mode, step
+  toward their target over a block's four chunks; Plaits interpolates them
+  per sample.
+- Tables: Plaits' Hermite-interpolated wavefolders at 4,097 points, read
+  linearly; its sine in Q30; integrated waves, speech's word banks (decoded),
+  the 6-op banks' patch constants (precomputed in float as Plaits' setup
+  does), soft clips and reciprocals, all generated by `tools/tables*.py`.
+  Transposition is exact to about 1e-9, a frequency's MIDI note to about
+  0.002 semitone.
+- Where Plaits' float rounding decides an edge or a step (the hi-hat's square
+  oscillators and noise clock, the 6-op envelopes' rates, the bass drum's
+  decays), the port rounds those few quantities to float's 24 bits, in
+  integers, so its edges land on Plaits' samples.
+- Work that does not change the sound is skipped: fm's feedback terms without
+  feedback, an unheard output where the other does not need it (its random
+  draws jumped ahead), additive's update once its amplitudes settle,
+  wavetable's eight-wave blend once its coordinates rest, modal's mode groups
+  and the string once they have rung below -96 dB and -69 dB.
+- Engine-specific choices, each checked by the comparison:
+  - **add** gains below 16 bits are scaled up as a group, which keeps the
+    spectrum's shape and settles at most 1.5 times faster.
+  - **wshp:** Plaits' waveshaper wraps a slope overshooting 1.0 to its table's
+    start, a full-scale click; Weave holds the table's end.
+  - **fm** keeps Plaits' 4x oversampling and its 8-tap downsampler, computed
+    through the taps' symmetry.
+  - **6op** precomputes its patches' constants into flash. It renders 32
+    samples every other chunk as Plaits does, so the note sounds from its
+    48th sample.
+  - **string** keeps int16 delay lines, with the newest samples also in int32
+    for short strings, and rounding that feeds its error back.
+  - **dust** keeps Plaits' 16 KB diffuser buffer; it rests while its amount
+    is 0.
+  - **speech** decodes its word banks when the tables are generated. It
+    leaves out two trigger paths Plaits' Voice never reaches, and scans the
+    vowels where Plaits reads past its phoneme table.
 
 ## CPU
 
-`sdk.py test` estimates about 18,300 Blackfin instructions per voice block at
-its heaviest single control (aim: 15,000). It sweeps each control from the
-defaults, where Model is va; with Aux at 0 or 100 only the heard output is
-computed. Two settings it does not reach are heavier on the host:
+`sdk.py test` estimates about 43,500 Blackfin instructions per voice block at
+its heaviest single setting, Model on additive (aim: 15,000; above 24,000 a
+voice may drop audio). It sweeps each control from the defaults; with Aux at
+0 or 100 only the heard output is computed. Host time per block at the
+defaults and note 60, Aux 0 / 100 (`tools/reference/timing.cpp`; fm, about
+2.6 us, is about 18,000 in the estimate):
 
-- **fm with feedback** (Morph away from 50): three to five times fm without
-  it on the host. Plaits feeds the carrier back into every oversampled step, a
-  chain of dependent multiplies that a host processor cannot overlap. The
-  in-order Blackfin runs it at about its instruction count, so the host
-  overstates it; without feedback fm costs about twice va.
-- **Aux between 0 and 100**, where both outputs are computed.
+| Model | us | Model | us | Model | us |
+| --- | --- | --- | --- | --- | --- |
+| va | 1.3 / 1.1 | swarm | 2.6 / 3.4 | vcf | 4.1 / 2.7 |
+| wshp | 1.3 / 1.8 | noise | 2.9 / 3.1 | pd | 1.6 / 1.2 |
+| fm | 2.6 / 4.4 | dust | 3.2 / 1.4 | 6op 1-3 | 2.5 / 2.5 |
+| grain | 2.2 / 3.4 | string | 1.0 / 1.0 | terrain | 4.9 / 5.1 |
+| add | 4.8 / 3.2 | modal | 2.1 / 2.1 | strmach | 3.3 / 3.4 |
+| wtbl | 1.2 / 1.2 | kick | 4.1 / 3.7 | chip | 0.6 / 0.9 |
+| chord | 4.3 / 1.9 | snare | 4.7 / 4.2 | | |
+| speech | 1.3 / 1.3 | hihat | 3.1 / 4.1 | | |
 
-The estimate is host-timed, not measured on the device; the
+Struck models cost most at their strike (modal about 6.5 us in its first
+blocks), and settings beyond the defaults more (fm with feedback, dust at
+full density, vcf with a moving pitch). Every model's cost is multiplies:
+the SDK's portable Q31 multiply takes several host instructions and one on
+the Blackfin, so the host overstates these engines, but how far, only the
 [hardware profiling](https://github.com/etcetc000/open-xy/blob/staging/docs/profiling.md)
-readout is still pending and will settle fm's cost.
+readout can say; it is still pending.
+
+Memory: a voice is 16.7 KB, the largest engine's (dust's diffuser buffer,
+as in Plaits), so 28 pooled voices take about 470 KB of the 2032 KB that all
+installed machines share.
 
 ## Hardware and publication
 

@@ -109,15 +109,23 @@ void controls() {
         for (unsigned a = 0; a < weave::kArcCount; ++a) shown += !hidden(screen.frame, weave::kArcs + a);
         check(shown == arcs, "the pull arcs do not count Timbre");
     }
-    // Each model shows its own beam, and only that one.
-    const unsigned beams[weave::kModels][2] = {{weave::kBeamFlat, weave::kBeamFlat}, {weave::kBeamArch, weave::kBeamArch},
-                                               {weave::kBeamDouble, weave::kBeamDouble + 1}, {weave::kBeamComb, weave::kBeamComb}};
+    // Each model shows its own beam, and only that one: fm's two rails, one node each for the rest.
     for (int model = 0; model < weave::kModels; ++model) {
         Screen screen(model_value(model), 0.5, 0.5, 0.5, 0.0);
         screen.frames(1);
         bool own = true;
-        for (int other = 0; other < weave::kModels; ++other)
-            for (unsigned b = 0; b < 2; ++b) own = own && hidden(screen.frame, beams[other][b]) == (other != model);
+        for (unsigned node = weave::kBeamFlat; node < weave::kBeamLater + weave::kModels - 6; ++node) {
+            const bool beam = node == weave::kBeamFlat || node == weave::kBeamArch || node >= weave::kBeamDouble;
+            if (!beam) continue;
+            const bool mine = model == weave::kFm ? node == weave::kBeamDouble || node == weave::kBeamDouble + 1
+                            : model == weave::kVirtualAnalog ? node == weave::kBeamFlat
+                            : model == weave::kWaveshaping ? node == weave::kBeamArch
+                            : model == weave::kGrain ? node == weave::kBeamComb
+                            : model == weave::kAdditive ? node == weave::kBeamBars
+                            : model == weave::kWavetable ? node == weave::kBeamSteps
+                            : node == weave::kBeamLater + static_cast<unsigned>(model) - 6;
+            own = own && hidden(screen.frame, node) != mine;
+        }
         check(own, "a model does not show its own beam alone");
     }
     // FM's warp counts its ratio: more threads for a higher modulator.
@@ -130,6 +138,16 @@ void controls() {
         high_threads += !hidden(high.frame, weave::kWarp + k);
     }
     check(low_threads < high_threads, "FM's warp does not count its ratio");
+    // Wavetable's warp counts the bank Harmonic reads.
+    Screen first(model_value(weave::kWavetable), 0.0, 0.5, 0.5, 0.0), last_bank(model_value(weave::kWavetable), 0.5, 0.5, 0.5, 0.0);
+    first.frames(1);
+    last_bank.frames(1);
+    unsigned first_threads = 0, last_threads = 0;
+    for (unsigned k = 0; k < weave::kWarpCount; ++k) {
+        first_threads += !hidden(first.frame, weave::kWarp + k);
+        last_threads += !hidden(last_bank.frame, weave::kWarp + k);
+    }
+    check(first_threads == 8 && last_threads == 32, "Wavetable's warp does not count its bank");
     Screen unison(0.0, 0.5, 0.5, 0.5, 0.0), detuned(0.0, 1.0, 0.5, 0.5, 0.0);
     unison.frames(1);
     detuned.frames(1);

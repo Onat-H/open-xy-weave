@@ -13,7 +13,27 @@
           "va",
           "wshp",
           "fm",
-          "grain"
+          "grain",
+          "add",
+          "wtbl",
+          "chord",
+          "speech",
+          "swarm",
+          "noise",
+          "dust",
+          "string",
+          "modal",
+          "kick",
+          "snare",
+          "hihat",
+          "vcf",
+          "pd",
+          "6op 1",
+          "6op 2",
+          "6op 3",
+          "terrain",
+          "strmach",
+          "chip"
         ]
       },
       "display": "enum"
@@ -66,116 +86,452 @@
   ],
   "presets": {
     "init": {
-      "model": 0,
+      "model": 0.0208,
       "harmonics": 0.5,
       "timbre": 0.5,
       "morph": 0.5,
       "aux": 0
     },
     "Chorus Saw": {
-      "model": 0,
+      "model": 0.0208,
       "harmonics": 0.53,
       "timbre": 0,
       "morph": 0.2,
       "aux": 0
     },
     "Fifth Square": {
-      "model": 0,
+      "model": 0.0208,
       "harmonics": 0.6,
       "timbre": 0.35,
       "morph": 0.9,
       "aux": 0
     },
     "Sync Sweep": {
-      "model": 0,
+      "model": 0.0208,
       "harmonics": 0.5,
       "timbre": 0.7,
       "morph": 0.6,
       "aux": 1
     },
     "Soft Fold": {
-      "model": 0.375,
+      "model": 0.0625,
       "harmonics": 0.5,
       "timbre": 0.35,
       "morph": 0.5,
       "aux": 0
     },
     "Hard Fold": {
-      "model": 0.375,
+      "model": 0.0625,
       "harmonics": 0.2,
       "timbre": 0.85,
       "morph": 0.8,
       "aux": 0
     },
     "Bell Fold": {
-      "model": 0.375,
+      "model": 0.0625,
       "harmonics": 0.5,
       "timbre": 0.6,
       "morph": 0.5,
       "aux": 1
     },
     "Electric Piano": {
-      "model": 0.625,
+      "model": 0.1042,
       "harmonics": 0.39,
       "timbre": 0.35,
       "morph": 0.5,
       "aux": 0
     },
     "Glass Bell": {
-      "model": 0.625,
+      "model": 0.1042,
       "harmonics": 0.73,
       "timbre": 0.45,
       "morph": 0.55,
       "aux": 0
     },
     "Growl FM": {
-      "model": 0.625,
+      "model": 0.1042,
       "harmonics": 0.39,
       "timbre": 0.6,
       "morph": 0.15,
       "aux": 0
     },
     "Sub FM": {
-      "model": 0.625,
+      "model": 0.1042,
       "harmonics": 0.39,
       "timbre": 0.4,
       "morph": 0.5,
       "aux": 1
     },
     "Vowel": {
-      "model": 0.875,
+      "model": 0.1458,
       "harmonics": 0.55,
       "timbre": 0.55,
       "morph": 0.3,
       "aux": 0
     },
     "Breath": {
-      "model": 0.875,
+      "model": 0.1458,
       "harmonics": 0.2,
       "timbre": 0.45,
       "morph": 0.6,
       "aux": 0
     },
     "Z Sweep": {
-      "model": 0.875,
+      "model": 0.1458,
       "harmonics": 0.4,
       "timbre": 0.6,
       "morph": 0.7,
       "aux": 1
+    },
+    "Organ": {
+      "model": 0.1875,
+      "harmonics": 0.0,
+      "timbre": 0.25,
+      "morph": 0.35,
+      "aux": 1
+    },
+    "Partial Sweep": {
+      "model": 0.1875,
+      "harmonics": 0.5,
+      "timbre": 0.7,
+      "morph": 0.6,
+      "aux": 0
+    },
+    "Bumps": {
+      "model": 0.1875,
+      "harmonics": 0.8,
+      "timbre": 0.5,
+      "morph": 0.8,
+      "aux": 0
+    },
+    "Wave Scan": {
+      "model": 0.2292,
+      "harmonics": 0.15,
+      "timbre": 0.5,
+      "morph": 0.5,
+      "aux": 0
+    },
+    "Bank Steps": {
+      "model": 0.2292,
+      "harmonics": 0.8,
+      "timbre": 0.6,
+      "morph": 0.4,
+      "aux": 0
+    },
+    "Lo-Fi Steps": {
+      "model": 0.2292,
+      "harmonics": 0.3,
+      "timbre": 0.4,
+      "morph": 0.7,
+      "aux": 1
+    },
+    "Organ Chord": {
+      "model": 0.2708,
+      "harmonics": 0.4,
+      "timbre": 0.25,
+      "morph": 0.2,
+      "aux": 0
+    },
+    "Glass Pad": {
+      "model": 0.2708,
+      "harmonics": 0.76,
+      "timbre": 0.4,
+      "morph": 0.8,
+      "aux": 0
+    },
+    "Fifth Root": {
+      "model": 0.2708,
+      "harmonics": 0.13,
+      "timbre": 0.5,
+      "morph": 0.35,
+      "aux": 1
+    },
+    "Count Off": {
+      "model": 0.3125,
+      "harmonics": 0.58,
+      "timbre": 0.5,
+      "morph": 0.4,
+      "aux": 0
+    },
+    "Synth Words": {
+      "model": 0.3125,
+      "harmonics": 0.92,
+      "timbre": 0.5,
+      "morph": 0.6,
+      "aux": 0
+    },
+    "Robot Vowel": {
+      "model": 0.3125,
+      "harmonics": 0.17,
+      "timbre": 0.35,
+      "morph": 0.45,
+      "aux": 0
+    },
+    "Nylon Pluck": {
+      "model": 0.4792,
+      "harmonics": 0.25,
+      "timbre": 0.45,
+      "morph": 0.55,
+      "aux": 0
+    },
+    "Sitar Bridge": {
+      "model": 0.4792,
+      "harmonics": 0.0,
+      "timbre": 0.7,
+      "morph": 0.8,
+      "aux": 0
+    },
+    "Wood Knock": {
+      "model": 0.5208,
+      "harmonics": 0.3,
+      "timbre": 0.35,
+      "morph": 0.35,
+      "aux": 0
+    },
+    "Modal Bell": {
+      "model": 0.5208,
+      "harmonics": 0.7,
+      "timbre": 0.6,
+      "morph": 0.85,
+      "aux": 0
+    },
+    "Gong Plate": {
+      "model": 0.5208,
+      "harmonics": 0.95,
+      "timbre": 0.8,
+      "morph": 0.9,
+      "aux": 0
+    },
+    "808 Kick": {
+      "model": 0.5625,
+      "harmonics": 0.2,
+      "timbre": 0.35,
+      "morph": 0.55,
+      "aux": 0
+    },
+    "Drive Kick": {
+      "model": 0.5625,
+      "harmonics": 0.8,
+      "timbre": 0.4,
+      "morph": 0.5,
+      "aux": 0
+    },
+    "Synth Kick": {
+      "model": 0.5625,
+      "harmonics": 0.6,
+      "timbre": 0.6,
+      "morph": 0.45,
+      "aux": 1
+    },
+    "808 Snare": {
+      "model": 0.6042,
+      "harmonics": 0.45,
+      "timbre": 0.35,
+      "morph": 0.45,
+      "aux": 0
+    },
+    "909 Snare": {
+      "model": 0.6042,
+      "harmonics": 0.5,
+      "timbre": 0.4,
+      "morph": 0.45,
+      "aux": 1
+    },
+    "Closed Hat": {
+      "model": 0.6458,
+      "harmonics": 0.25,
+      "timbre": 0.65,
+      "morph": 0.15,
+      "aux": 0
+    },
+    "Open Hat": {
+      "model": 0.6458,
+      "harmonics": 0.25,
+      "timbre": 0.65,
+      "morph": 0.7,
+      "aux": 0
+    },
+    "Metal Hat": {
+      "model": 0.6458,
+      "harmonics": 0.1,
+      "timbre": 0.75,
+      "morph": 0.45,
+      "aux": 1
+    },
+    "Acid Saw": {
+      "model": 0.6875,
+      "harmonics": 0.9,
+      "timbre": 0.32,
+      "morph": 0.25,
+      "aux": 0
+    },
+    "Dark Square": {
+      "model": 0.6875,
+      "harmonics": 0.3,
+      "timbre": 0.45,
+      "morph": 0.5,
+      "aux": 0
+    },
+    "PD Brass": {
+      "model": 0.7292,
+      "harmonics": 0.5,
+      "timbre": 0.5,
+      "morph": 0.3,
+      "aux": 0
+    },
+    "PM Bell": {
+      "model": 0.7292,
+      "harmonics": 0.6,
+      "timbre": 0.45,
+      "morph": 0.2,
+      "aux": 1
+    },
+    "Solid Bass": {
+      "model": 0.7708,
+      "harmonics": 0.02,
+      "timbre": 0.5,
+      "morph": 0.5,
+      "aux": 0
+    },
+    "Poly Brass": {
+      "model": 0.7708,
+      "harmonics": 0.51,
+      "timbre": 0.5,
+      "morph": 0.5,
+      "aux": 0
+    },
+    "DX E Piano": {
+      "model": 0.8125,
+      "harmonics": 0.02,
+      "timbre": 0.5,
+      "morph": 0.5,
+      "aux": 0
+    },
+    "Marimba": {
+      "model": 0.8125,
+      "harmonics": 0.54,
+      "timbre": 0.5,
+      "morph": 0.5,
+      "aux": 0
+    },
+    "DX Organ": {
+      "model": 0.8542,
+      "harmonics": 0.05,
+      "timbre": 0.5,
+      "morph": 0.5,
+      "aux": 0
+    },
+    "DX Strings": {
+      "model": 0.8542,
+      "harmonics": 0.78,
+      "timbre": 0.5,
+      "morph": 0.5,
+      "aux": 0
+    },
+    "Glass": {
+      "model": 0.8958,
+      "harmonics": 0.25,
+      "timbre": 0.6,
+      "morph": 0.55,
+      "aux": 0
+    },
+    "Terrain Bell": {
+      "model": 0.8958,
+      "harmonics": 0.45,
+      "timbre": 0.35,
+      "morph": 0.5,
+      "aux": 1
+    },
+    "Strings": {
+      "model": 0.9375,
+      "harmonics": 0.95,
+      "timbre": 0.15,
+      "morph": 0.1,
+      "aux": 0
+    },
+    "Minor Ensemble": {
+      "model": 0.9375,
+      "harmonics": 0.31,
+      "timbre": 0.85,
+      "morph": 0.3,
+      "aux": 0
+    },
+    "Square Choir": {
+      "model": 0.9375,
+      "harmonics": 0.22,
+      "timbre": 0.2,
+      "morph": 0.9,
+      "aux": 1
+    },
+    "Chip Square": {
+      "model": 0.9792,
+      "harmonics": 0,
+      "timbre": 0,
+      "morph": 0.5,
+      "aux": 0
+    },
+    "NES Bass": {
+      "model": 0.9792,
+      "harmonics": 0,
+      "timbre": 0,
+      "morph": 0.5,
+      "aux": 1
+    },
+    "Glide Cloud": {
+      "model": 0.3542,
+      "harmonics": 0.6,
+      "timbre": 0.6,
+      "morph": 0.85,
+      "aux": 0
+    },
+    "Grain Shower": {
+      "model": 0.3542,
+      "harmonics": 0.75,
+      "timbre": 0.85,
+      "morph": 0.3,
+      "aux": 1
+    },
+    "Wind": {
+      "model": 0.3958,
+      "harmonics": 0.5,
+      "timbre": 1.0,
+      "morph": 0.7,
+      "aux": 0
+    },
+    "Sample Hold": {
+      "model": 0.3958,
+      "harmonics": 0.2,
+      "timbre": 0.45,
+      "morph": 0.6,
+      "aux": 0
+    },
+    "Rain": {
+      "model": 0.4375,
+      "harmonics": 0.3,
+      "timbre": 0.8,
+      "morph": 0.2,
+      "aux": 0
+    },
+    "Geiger": {
+      "model": 0.4375,
+      "harmonics": 0.0,
+      "timbre": 0.6,
+      "morph": 0.5,
+      "aux": 1
     }
   },
   "resources": {
-    "voiceBytes": 432,
+    "voiceBytes": 16728,
     "voiceAlignment": 4,
     "voiceCapacity": 128,
-    "sharedBytes": 0,
+    "sharedBytes": 28,
     "outputPeakQ31": 488570880,
     "display": {
       "stateBytes": 320,
       "stateAlignment": 4,
       "paths": 2,
       "points": 64,
-      "nodes": 110,
+      "nodes": 130,
       "texts": 16,
       "palette": 4
     }

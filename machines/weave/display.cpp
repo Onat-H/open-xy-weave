@@ -9,7 +9,8 @@
 
 namespace weave {
 // Node numbers, as tools/panel.py lays out the artwork.
-const u32 kBar = 2, kBeamFlat = 10, kBeamArch = 11, kClothBeam = 12, kPosts = 13, kBeamDouble = 107, kBeamComb = 109;
+const u32 kBar = 2, kBeamFlat = 10, kBeamArch = 11, kClothBeam = 12, kPosts = 13, kBeamDouble = 107, kBeamComb = 109,
+          kBeamBars = 110, kBeamSteps = 111, kBeamLater = 112;
 const u32 kWarp = 15, kWarpCount = 34, kFabric = 49, kFabricRows = 7, kBeads = 56, kBeadCount = 32;
 const u32 kOver = 88, kOverCount = 8, kShuttle = 96, kShuttleParts = 8, kArcs = 104, kArcCount = 3;
 // Palette entries: the weft heard and not heard, as a thread and as beads.
@@ -17,6 +18,13 @@ const u32 kHeard = 0, kQuiet = 1, kBeadHeard = 2, kBeadQuiet = 3;
 
 namespace {
 namespace draw = opxy::draw;
+
+// A model's beam: one node, or fm's two rails; from chord on, one node each in model order.
+u32 beam_of(u32 model, u32 part) {
+    static const u32 first[6][2] = {{kBeamFlat, kBeamFlat}, {kBeamArch, kBeamArch}, {kBeamDouble, kBeamDouble + 1},
+                                    {kBeamComb, kBeamComb}, {kBeamBars, kBeamBars}, {kBeamSteps, kBeamSteps}};
+    return model < 6 ? first[model][part] : kBeamLater + model - 6;
+}
 
 // Geometry in pixels. The weft spans 63 samples from kLeft to kRight.
 const i32 kLeft = 40, kRight = 360, kCentre = 112, kShuttleStart = 2, kShuttleRest = 398, kTail = 38;
@@ -34,14 +42,22 @@ opxy::i16 q13(i32 q29) {
     return static_cast<opxy::i16>(clamp(v, -16384, 16383));
 }
 
+// The engine the screen renders with: one for every display, as the screen
+// draws one track at a time. Static, as the largest engine (the string's
+// delay lines) would not belong on the GUI's stack; zero-initialized, it
+// needs no constructor.
+Engines display_engine;
+
 // One settling block, then two cycles at every other sample.
 void render_waves(DisplayState& state, u32 model, const Controls& controls) {
-    Engines engine;
+    Engines& engine = display_engine;
     engine_init(engine, model);
     i32 out[kChunk], aux[kChunk];
     u32 n = 0;
     for (u32 block = 0; block < 3; ++block) {
-        engine_prepare(engine, model, controls, kTameFrequency);
+        Controls c = controls;
+        c.trigger = block == 0 ? kTriggerRisingEdge | kTriggerHigh : kTriggerHigh;
+        engine_prepare(engine, model, c, kTameFrequency);
         for (u32 chunk = 0; chunk < kChunks; ++chunk) {
             engine_render(engine, model, chunk, kDisplayFrequency, out, aux, true, true);
             if (block == 0) continue;
@@ -76,7 +92,10 @@ void ribbon(Frame::path_type& path, const i32* ys, u32 first, i32 origin, u32 ke
 // Harmonic moves the warp. va and grain double each thread as their two
 // oscillators part (detune, formant ratio); wshp spaces the threads by the
 // selected waveshaper's curve; fm shows four threads per harmonic of its
-// modulator's ratio. Fills xs (Q10) and returns how many threads show.
+// modulator's ratio; add gathers them into bumps, one more for each eighth
+// of 16 harmonics^2; wtbl shows eight threads per bank it reads and pairs
+// them where the banks step instead of blending. Fills xs (Q10) and returns
+// how many threads show.
 u32 warp(u32 model, i32 harmonics, i32* xs) {
     if (model == kWaveshaping) {
         const i32 shape = mul(harmonics, 2147429960);  // * 3.9999 / 4, as the engine selects
@@ -99,6 +118,26 @@ u32 warp(u32 model, i32 harmonics, i32* xs) {
         for (u32 k = 0; k < count; ++k) xs[k] = (40 + static_cast<i32>(400 * k / (count - 1))) * draw::unit;
         return count;
     }
+    if (model == kAdditive) {
+        const i32 bumps = mul(harmonics, harmonics);  // as the engine's 16 harmonics^2, over 16
+        const u32 clusters = 1 + static_cast<u32>(bumps >> 28);  // 1..8
+        const i32 pull = mul(harmonics, 1503238554);  // 0.7 harmonics
+        for (u32 k = 0; k < kWarpCount; ++k) {
+            const i32 even = 40 * draw::unit + static_cast<i32>(400 * draw::unit * k / (kWarpCount - 1));
+            const u32 j = k * clusters / kWarpCount;
+            const i32 centre = 40 * draw::unit + static_cast<i32>(400 * draw::unit * (2 * j + 1) / (2 * clusters));
+            xs[k] = even + mul(centre - even, pull);
+        }
+        return kWarpCount;
+    }
+    if (model == kWavetable) {
+        const u32 z = static_cast<u32>(mul(harmonics, 1879021348) >> 28);  // 0..6, as the engine's 6.9999 harmonics
+        const u32 bank = z >= 4 ? 7 - z : z, count = 8 * (bank + 1);
+        const i32 gap = z >= 4 ? 3 * draw::unit : 0;  // stepping banks pair their threads
+        for (u32 k = 0; k < count; ++k)
+            xs[k] = 40 * draw::unit + static_cast<i32>(400 * draw::unit * (k / 2 * 2 + 1) / count) + (k & 1 ? gap : -gap) / 2;
+        return count;
+    }
     const i32 gap = (absolute(harmonics - kOne30) >> 20) * 5;  // 0..5 px, Q10
     for (u32 k = 0; k < kWarpCount; ++k)
         xs[k] = (40 + 25 * static_cast<i32>(k / 2)) * draw::unit + (k & 1 ? gap / 2 : -gap / 2);
@@ -116,12 +155,15 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     char values[8][draw::header_capacity];
     for (u32 i = 0; i < 8; ++i) draw::header_amount(values[i], draw::header_capacity, input.slots[i]);
     const u32 model = model_from(input.slots[0]);
-    const char* const models[kModels] = {"va", "wshp", "fm", "grain"};
+    const char* const models[kModels] = {"va", "wshp", "fm", "grain", "add", "wtbl", "chord", "speech",
+                                         "swarm", "noise", "dust", "string", "modal", "kick", "snare", "hihat",
+                                         "vcf", "pd", "6op 1", "6op 2", "6op 3", "terrain", "strmach", "chip"};
     draw::copy(values[0], draw::header_capacity, models[model]);
     const opxy::u8 slots[2][4] = {{0, 1, 2, 3}, {4, 1, 2, 3}};
     draw::page_header(state.header, input, frame, titles, values, kBar, slots);
 
-    const Controls controls = {unipolar(input.slots[1]), unipolar(input.slots[2]), unipolar(input.slots[3])};
+    const Controls controls = {unipolar(input.slots[1]), unipolar(input.slots[2]), unipolar(input.slots[3]),
+                               kTriggerHigh, kAccent};
     const i32 aux_mix = unipolar(input.slots[4]);
     const bool fresh = !state.initialized || state.track != input.track;
     const i32 key[4] = {static_cast<i32>(model), controls.harmonics, controls.timbre, controls.morph};
@@ -180,16 +222,14 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     }
 
     // The frame shows the model by its top beam; the warp, Harmonic.
-    const u32 beams[kModels][2] = {{kBeamFlat, kBeamFlat}, {kBeamArch, kBeamArch},
-                                   {kBeamDouble, kBeamDouble + 1}, {kBeamComb, kBeamComb}};
-    const i32 beam_y[5] = {44 * draw::unit, 44 * draw::unit, 44 * draw::unit, 49 * draw::unit + 410, 44 * draw::unit};
     for (u32 other = 0; other < kModels; ++other)
         if (other != model) {
-            draw::hide(frame, beams[other][0]);
-            draw::hide(frame, beams[other][1]);
+            draw::hide(frame, beam_of(other, 0));
+            draw::hide(frame, beam_of(other, 1));
         }
-    draw::place(frame, beams[model][0], 20 * draw::unit, beam_y[model == kFm ? 2 : 0], draw::unit, 0, draw::keep);
-    draw::place(frame, beams[model][1], 20 * draw::unit, beam_y[model == kFm ? 3 : 0], draw::unit, 0, draw::keep);
+    draw::place(frame, beam_of(model, 0), 20 * draw::unit, 44 * draw::unit, draw::unit, 0, draw::keep);
+    draw::place(frame, beam_of(model, 1), 20 * draw::unit, model == kFm ? 49 * draw::unit + 410 : 44 * draw::unit,
+                draw::unit, 0, draw::keep);
     draw::place(frame, kClothBeam, 20 * draw::unit, 178 * draw::unit, draw::unit, 0, draw::keep);
     draw::place(frame, kPosts, 20 * draw::unit, 48 * draw::unit, draw::unit, 0, draw::keep);
     draw::place(frame, kPosts + 1, 455 * draw::unit, 48 * draw::unit, draw::unit, 0, draw::keep);

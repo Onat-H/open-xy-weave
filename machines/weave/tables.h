@@ -20,4 +20,77 @@ extern const opxy::i32 kLog2[33];
 // Plaits' FM ratio quantizer, semitones Q16, and 4x downsampler taps, Q31.
 extern const opxy::i32 kFmRatio[130];
 extern const opxy::i32 kFir4x[4];
+// Plaits' integrated waves, and where each of the 4 banks of 64 waves starts.
+extern const opxy::i16 kIntegratedWaves[25344];
+extern const opxy::u16 kWaveOffset[256];
+// Plaits' chords (ChordBank), 11 of 4 notes: 0.998 * 2^(semitones / 12), Q30.
+extern const opxy::u32 kChordRatios[44];
+// Plaits' ChordEngine registrations, 8 of 6 footages, Q29.
+extern const opxy::i32 kChordRegistrations[48];
+// Plaits' ChordEngine fade points, divide-down to wavetable per voice, Q31.
+extern const opxy::i32 kChordFadePoints[5];
+// Plaits' ChordEngine waves, offsets into kIntegratedWaves.
+extern const opxy::u16 kChordWaves[15];
+// Plaits' StringMachineEngine registrations, 11 of 6 footages, Q29.
+extern const opxy::i32 kStringMachineRegistrations[66];
+// The drums' reciprocal seeds: 1 / (2d) at the middle of each 256th of d in [0.5, 1), Q16
+extern const opxy::u16 kBassDrumInverse[256];
+// stmlib's SoftLimit over 0..3 at 257 points, Q31 (the bass drum's overdrive, the snare's shell)
+extern const opxy::i32 kBassDrumSoftLimit[257];
+// Plaits' lut_svf_shift: the string's delay compensation by damping cutoff (semitones), Q31.
+extern const opxy::i32 kStringSvfShift[257];
+// Plaits' lut_stiffness: the modes' stretch by structure, 64 intervals, Q29.
+extern const opxy::i32 kModalStiffness[65];
+// The modal resonator's 24 mode amplitudes (Resonator::Init), Q31.
+extern const opxy::i32 kModalAmplitude[24];
+// Plaits' 6-op algorithms: 32 x 6 opcodes, OP6 first
+extern const opxy::u8 kSixOpAlgorithms[192];
+// Plaits' 96 factory 6-op patches: algorithm, feedback, key syncs, LFO waveform
+extern const opxy::u32 kSixOpPatch[96];
+// Their LFO: phase increment a 16-sample render, Q32
+extern const opxy::u32 kSixOpLfoRate[96];
+// Its delay ramp's two increments a render, Q31
+extern const opxy::u32 kSixOpLfoDelay[192];
+// Its amplitude depth (Q31) and pitch depth in octaves (Q29)
+extern const opxy::i32 kSixOpLfoDepth[192];
+// The pitch envelope's 4 levels, octaves, Q24
+extern const opxy::i32 kSixOpPitchLevel[384];
+// Its 4 increments a sample, m / 2^s (mantissa, shift in the top byte)
+extern const opxy::u32 kSixOpPitchRate[384];
+// Per operator: ratio mantissa (f0 * m >> shift), or a fixed increment, Q32
+extern const opxy::u32 kSixOpRatio[576];
+// Shift, fixed mode, rate scaling, AMS, velocity, headroom, curves
+extern const opxy::u32 kSixOpOperator[576];
+// Keyboard scaling: break point, left depth, right depth
+extern const opxy::u32 kSixOpScaling[576];
+// The envelope's 4 levels in 1/16
+extern const opxy::u8 kSixOpLevel[2304];
+// Its 4 increments a sample, m / 2^s
+extern const opxy::u32 kSixOpRate[2304];
+// fm::lut_cube_root, Q30
+extern const opxy::i32 kSixOpCubeRoot[17];
+// fm::lut_amp_mod_sensitivity, Q30
+extern const opxy::i32 kSixOpAmpModSensitivity[4];
+// SoftClip over 0..4 in 1/64 steps, Q30
+extern const opxy::i32 kSixOpSoftClip[257];
+// Plaits' LPC excitation pulse, int8 + 128.
+extern const opxy::u8 kSpeechExcitation[640];
+// Plaits' LPC reflection coefficient tables, each after a 0, Q15.
+extern const opxy::i16 kSpeechReflection[178];
+// Plaits' LPC frame energies, /256.
+extern const opxy::u8 kSpeechEnergy[16];
+// Plaits' LPC word banks as frames of table codes, two words each.
+extern const opxy::u32 kSpeechFrames[5024];
+// Each LPC word bank's word boundaries, frames counted across the banks.
+extern const opxy::u16 kSpeechWords[97];
+// Where each LPC word bank starts in kSpeechWords, and the end.
+extern const opxy::u8 kSpeechBanks[6];
+// 1 / (2 d) for d = 0.5 + i/256, i = 0..128, Q30 (wave terrain divisions).
+extern const opxy::i32 kTerrainInverse[129];
+// Plaits' FM ratio quantizer, semitones Q24.
+extern const opxy::i32 kPdRatio[130];
+// stmlib's SoftClip at x = i / 256 over 0..4, Q30.
+extern const opxy::i32 kVcfSoftClip[1025];
+// 1 / (1 + i / 256), Q30.
+extern const opxy::i32 kVcfReciprocal[257];
 }  // namespace weave

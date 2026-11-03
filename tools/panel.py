@@ -1,7 +1,9 @@
 # Generates machines/weave/panel.svg.fragment: the loom. Every element below
 # the header carries the grey of the header column whose control moves it:
 #   model    #323232  the frame: its top beam flat (va), arched (wshp), doubled
-#                     (fm) or toothed (grain)
+#                     (fm), toothed (grain), hung with drawbars (add),
+#                     stepped down and up through four banks (wtbl), and a
+#                     shape of its own for every later model (BEAMS)
 #   harmonic #646464  the warp threads and the marks where they pass over the weft
 #   timbre   #969696  the shuttle and its pull arcs
 #   morph    #CDCDCD  the weft: OUT as a thread, AUX as beads; the fabric rows
@@ -10,6 +12,7 @@
 #   python tools/panel.py --check   fail if it differs
 import argparse
 import math
+import random
 import sys
 from pathlib import Path
 
@@ -85,6 +88,71 @@ def thread_half(half):
             f'fill="none" stroke="{MORPH}" stroke-width="1.3" stroke-linejoin="round"/>')
 
 
+def edge(depths, step):
+    # A beam 0..440 wide whose bottom edge hangs depths[i] below its top at x = i * step.
+    return [(0, 0), (440, 0)] + [(step * i, d) for i, d in reversed(list(enumerate(depths)))]
+
+
+def hung(pieces, base=3):
+    # A beam base deep with pieces hanging from it: (x0, x1, outline below the beam, left to right).
+    points = [(0, 0), (440, 0), (440, base)]
+    for x0, x1, below in sorted(pieces, reverse=True):
+        points += [(x1, base)] + below[::-1] + [(x0, base)]
+    return points + [(0, base)]
+
+
+def bar(x0, x1, depth):
+    return (x0, x1, [(x0, depth), (x1, depth)])
+
+
+def needle(x, depth, width=1.2, lean=0):
+    return (x, x + width, [(x + lean, depth), (x + width + lean, depth)])
+
+
+def sixop(bank):
+    return hung([bar(30 + 70 * k, 70 + 70 * k, 12 if k <= bank else 7) for k in range(6)])
+
+
+# Pseudo-random but fixed: swarm's leaning hairs, dust's sparse needles, noise's edge.
+SWARM = [needle(8 + 19 * k + (k * 7) % 9, 6 + (k * 5) % 7, 1.4, 4) for k in range(22)]
+DUST = [needle(x, d, 1.0) for x, d in ((23, 9), (71, 5), (98, 12), (167, 6), (204, 10), (266, 5), (301, 11), (358, 7), (402, 5))]
+NOISE = [3 + 8 * random.Random(7 * k + 1).random() ** 1.5 for k in range(89)]
+SPEECH = [3 + (5, 9, 4, 10, 6, 3)[min(int(x / 73.4), 5)] * abs(math.sin(math.pi * x / 73.4)) for x in range(0, 441, 5)]
+VCF = [6 if x < 250 else 6 + 7 * math.exp(-((x - 300) / 25) ** 2) if x < 300 else 3 + 10 * math.exp(-(x - 300) / 50)
+       for x in range(0, 441, 5)]
+PD = [3 + 8 * (0.5 - 0.5 * math.cos(math.pi * min(((x / 55) % 1) / 0.2, 1 + (((x / 55) % 1) - 0.2) / 0.8)))
+      for x in range(0, 441, 5)]
+TERRAIN = [7.5 + 3 * math.sin(x / 31) + 2 * math.sin(x / 13 + 1) for x in range(0, 441, 5)]
+# A square wave, eight cycles, with vertical edges.
+CHIP = [(0, 0), (440, 0)] + [p for k in range(15, -1, -1) for p in ((27.5 * (k + 1), 10 if k % 2 else 3), (27.5 * k, 10 if k % 2 else 3))]
+SNARE = [4 if k % 2 == 0 else 8 for k in range(56)]
+# A semicircle hanging from the middle: the kick's shell.
+KICK = hung([(208, 232, [(220 + 12 * math.cos(math.pi * (1 - k / 12)), 3 + 12 * math.sin(math.pi * k / 12)) for k in range(13)])])
+# A post at the right end holds the string, taut along the frame's foot; the left post stops short of it.
+STRING = [(0, 0), (440, 0), (440, 13), (4, 13), (4, 12), (436, 12), (436, 3), (4, 3), (4, 10), (0, 10)]
+# Three bells flaring from narrow necks.
+BELLS = [(x + 16, x + 24, [(x + 16, 5), (x + 6, 9), (x, 13), (x + 40, 13), (x + 34, 9), (x + 24, 5)]) for x in (60, 200, 340)]
+CYMBAL = [(x, x + 2, [(x, 8), (x - 20, 10), (x + 22, 10), (x + 2, 8)]) for x in (150, 290)]
+BEAMS = [
+    ('chord', hung([bar(40, 140, 6), bar(170, 270, 9), bar(300, 400, 12)])),  # a rising triad
+    ('speech', edge(SPEECH, 5)),                                               # syllables
+    ('swarm', hung(SWARM)),
+    ('noise', edge(NOISE, 5)),
+    ('dust', hung(DUST)),
+    ('string', STRING),
+    ('modal', hung(BELLS)),
+    ('kick', KICK),
+    ('snare', edge(SNARE, 8)),                                                 # the wires
+    ('hihat', hung([(x0, x1, below) for x0, x1, below in CYMBAL])),
+    ('vcf', edge(VCF, 5)),                                                     # a resonant low-pass
+    ('pd', edge(PD, 5)),                                                       # cosines bent at a knee
+    ('6op 1', sixop(0)), ('6op 2', sixop(1)), ('6op 3', sixop(2)),             # six operators, the bank raised
+    ('terrain', edge(TERRAIN, 5)),
+    ('strmach', hung([needle(10 + 14 * k, 11, 1.0) for k in range(30)])),     # a row of strings
+    ('chip', CHIP),
+]
+
+
 def generate():
     lines = ['<g id="weave_panel">', HEADER.rstrip('\n')]
     for i, (x, y, fill, size) in enumerate(TEXTS):
@@ -104,6 +172,20 @@ def generate():
     for x in range(440, 0, -10):
         comb += [(x - 5, 9), (x - 10, 4)]
     lines.append(node(109, polygon(comb), 20, 44, MODEL, MODEL, 0.5))
+    # Twelve drawbars, their lengths falling as 1/k like the harmonic series.
+    bars = [(0, 0), (440, 0), (440, 3)]
+    for k in range(11, -1, -1):
+        x, length = 18 + 36 * k, 3 + 12 / (k + 1)
+        bars += [(x + 5, 3), (x + 5, 3 + length), (x, 3 + length), (x, 3)]
+    lines.append(node(110, polygon(bars + [(0, 3)]), 20, 44, MODEL, MODEL, 0.5))
+    # Eight terraces, as HARMONICS walks the banks 0 1 2 3 and back 3 2 1 0.
+    steps = [(0, 0), (440, 0)]
+    for k, bank in reversed(list(enumerate((0, 1, 2, 3, 3, 2, 1, 0)))):
+        steps += [(55 * (k + 1), 4 + 3 * bank), (55 * k, 4 + 3 * bank)]
+    lines.append(node(111, polygon(steps), 20, 44, MODEL, MODEL, 0.5))
+    lines.append('<!-- One beam for each later model, nodes 112 on in model order (display.cpp). -->')
+    for k, (_, outline) in enumerate(BEAMS):
+        lines.append(node(112 + k, polygon(outline), 20, 44, MODEL, MODEL, 0.5))
     lines.append('<!-- Warp, harmonic #646464: 34 threads, paired for va. -->')
     for k in range(34):
         lines.append(node(WARP + k, rect(-0.6, 0, 0.6, 128), 40 + 25 * (k // 2), 50, HARMONIC, HARMONIC, 0.2))

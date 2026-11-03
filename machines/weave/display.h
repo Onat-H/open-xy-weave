@@ -3,7 +3,7 @@
 
 namespace weave {
 // Matches resources.display in definition.json: paths, points, nodes, texts, palette.
-using Frame = opxy::draw::Frame<2, 64, 110, 16, 4>;
+using Frame = opxy::draw::Frame<2, 64, 130, 16, 4>;
 // Samples of each wave the loom shows: two cycles, 32 each.
 const opxy::u32 kWaveSamples = 64;
 

@@ -89,7 +89,6 @@ class FmEngine {
 
  private:
     static const unsigned kOversampling = 4;
-    static const u32 kA0 = 5356535u;               // Plaits' a0 at 44.1 kHz, (440 / 8) / 44100 cycles per sample
     static const i32 kFeedbackPole = 107374182;    // ONE_POLE coefficient 0.05, Q31
 
     u32 carrier_phase_, modulator_phase_, sub_phase_;

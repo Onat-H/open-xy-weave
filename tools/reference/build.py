@@ -13,9 +13,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 UPSTREAM = ROOT / 'local' / 'upstream'
 HERE = Path(__file__).resolve().parent / 'plaits'
-EURORACK = ['plaits/dsp/engine/virtual_analog_engine.cc', 'plaits/dsp/engine/waveshaping_engine.cc',
-            'plaits/dsp/engine/fm_engine.cc', 'plaits/dsp/engine/grain_engine.cc', 'plaits/resources.cc']
-STMLIB = ['dsp/units.cc']
+# Every engine of Plaits 1.2 and what they use, without the voice and the module's hardware.
+EURORACK_DIRS = ['plaits/dsp/engine', 'plaits/dsp/engine2', 'plaits/dsp/chords', 'plaits/dsp/fm',
+                 'plaits/dsp/physical_modelling', 'plaits/dsp/speech']
+STMLIB = ['dsp/units.cc', 'utils/random.cc']
 
 
 def run(command):
@@ -58,10 +59,26 @@ def main():
         sys.exit('plaits/dsp/dsp.h changed: review the 44.1 kHz override')
     (rate / 'dsp.h').write_text(dsp.replace(rates[0], 'static const float kSampleRate = 44100.0f;').replace(
         rates[1], 'static const float kCorrectedSampleRate = 44100.0f;'), encoding='utf-8')
+    # Plaits clocks its LPC speech synth at rate_ratio / 6 a sample, 8 kHz
+    # at 48 kHz. At 44.1 kHz that ratio would play it at 7,350 Hz, its
+    # formants 8% low and its voice 147 cents flat; the reference keeps 8 kHz,
+    # as Weave does (identical at 48 kHz).
+    speech = out / 'exact' / 'plaits' / 'dsp' / 'speech'
+    speech.mkdir(parents=True, exist_ok=True)
+    controller = (eurorack / 'plaits' / 'dsp' / 'speech' / 'lpc_speech_synth_controller.cc').read_text(encoding='utf-8')
+    clock = '  const float rate = rate_ratio / 6.0f;'
+    if clock not in controller:
+        sys.exit('plaits/dsp/speech/lpc_speech_synth_controller.cc changed: review the LPC clock override')
+    (speech / 'lpc_speech_synth_controller.cc').write_text(
+        controller.replace(clock, '  const float rate = rate_ratio * 8000.0f / kSampleRate;'), encoding='utf-8')
     objects = []
     # Upstream as its makefile builds it for tests: float, warnings off.
-    for source in [HERE / 'upstream.cpp', *(eurorack / s for s in EURORACK), *(stmlib / s for s in STMLIB)]:
-        obj = out / (source.stem + '.upstream.o')
+    sources = [HERE / 'upstream.cpp', eurorack / 'plaits' / 'resources.cc', *(stmlib / s for s in STMLIB)]
+    sources += sorted(p for d in EURORACK_DIRS for p in (eurorack / d).glob('*.cc')
+                      if p.name != 'lpc_speech_synth_controller.cc')
+    sources.append(speech / 'lpc_speech_synth_controller.cc')
+    for source in sources:
+        obj = out / (source.parent.name + '_' + source.stem + '.upstream.o')
         run([args.cxx, '-std=c++14', '-O2', '-w', '-DTEST', '-include', 'cmath', f'-I{out / "exact"}',
              f'-I{eurorack}', f'-I{UPSTREAM}', f'-I{HERE}',
              '-c', str(source), '-o', str(obj)])

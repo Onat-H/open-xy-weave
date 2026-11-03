@@ -29,6 +29,18 @@ inline u32 clampu(u32 x, u32 low, u32 high) { return x < low ? low : x > high ? 
 inline i32 maximum(i32 a, i32 b) { return a > b ? a : b; }
 inline i32 minimum(i32 a, i32 b) { return a < b ? a : b; }
 inline i32 absolute(i32 x) { return x < 0 ? -x : x; }
+// Leading zeros of a nonzero 64-bit value, from two 32-bit counts: the
+// Blackfin's reviewed runtime (the SDK's tooling/runtime.py) counts 32 bits
+// only.
+inline int clz64(__UINT64_TYPE__ x) {
+    const u32 high = static_cast<u32>(x >> 32);
+    return high ? __builtin_clz(high) : 32 + __builtin_clz(static_cast<u32>(x));
+}
+// a + b, saturating at the i32 range.
+inline i32 add_saturating(i32 a, i32 b) {
+    const i64 s = static_cast<i64>(a) + b;
+    return s > kOne31 ? kOne31 : s < -kOne31 ? -kOne31 : static_cast<i32>(s);
+}
 // A Q31 control from the OP-XY: 0..1, never negative.
 inline i32 unipolar(i32 q31) { return q31 < 0 ? 0 : q31; }
 
@@ -140,8 +152,10 @@ inline u32 transpose(u32 f, const Transposition& t, u32 limit = kMaxFrequency) {
     return scaled << t.shift;
 }
 
-// A440 at 44.1 kHz, the reference for Plaits' absolute pitches.
+// A440 at 44.1 kHz, the reference for Plaits' absolute pitches, and Plaits'
+// a0, (440 / 8) Hz, where its engines start.
 const u32 kA4 = 42852281u;
+const u32 kA0 = 5356535u;
 
 // The MIDI note of a frequency at 44.1 kHz, Q16 (Plaits' note), to about
 // a thousandth of a semitone.
@@ -155,6 +169,15 @@ inline i32 midi_note(u32 frequency) {
     return 69 * 65536 + (log2 - 1661526) * 12;  // log2(kA4) = 25.3528 in Q16
 }
 
+// stmlib's Random: the linear congruential generator Plaits draws its noise
+// from (one global state there; one per engine here), from stmlib's seed.
+struct Random {
+    u32 state;
+    void init() { state = 0x21; }
+    u32 word() { return state = state * 1664525u + 1013904223u; }  // GetWord; GetFloat is word / 2^32
+    i16 sample() { return static_cast<i16>(word() >> 16); }        // GetSample
+};
+
 // stmlib::ParameterInterpolator over a 16-sample chunk: a linear ramp from the
 // state's previous value to the new one; the state follows it.
 const unsigned kChunk = 16;
@@ -162,8 +185,10 @@ const unsigned kChunkShift = 4;
 
 struct Ramp {
     i32 value, step;
-    // Truncating division: the ramp never passes its target.
-    Ramp(i32 state, i32 target) : value(state), step((target - state) / static_cast<i32>(kChunk)) {}
+    // Truncating division: the ramp never passes its target. The difference
+    // is taken in 64 bits, as a ramp may cross the whole range.
+    Ramp(i32 state, i32 target)
+        : value(state), step(static_cast<i32>((static_cast<i64>(target) - state) / static_cast<i64>(kChunk))) {}
     i32 next() { return value += step; }
 };
 
