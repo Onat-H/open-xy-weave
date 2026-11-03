@@ -1,0 +1,183 @@
+#pragma once
+// Fixed-point building blocks for the Plaits port. Plaits computes in float;
+// the OP-XY's Blackfin has no FPU, so every quantity here is an integer:
+//   phase, frequency, pulse width   u32 Q32 cycles (1.0 wraps to 0)
+//   oscillator state                i32 Q30 (1.0 = 1 << 30)
+//   waveforms between stages        i32 Q29 (1.0 = 1 << 29), headroom for overshoot
+//   amounts, gains, BLEP shapes     i32 Q31 (0..1 as 0..0x7fffffff)
+// Division has no instruction either: it appears only at waveform edges and
+// once per control block, never once per sample.
+#include <opxy/q31.hpp>
+#include "tables.h"
+
+namespace weave {
+using opxy::i16;
+using opxy::i32;
+using opxy::i64;
+using opxy::u32;
+
+const i32 kOne29 = 1 << 29;
+const i32 kOne30 = 1 << 30;
+const i32 kOne31 = 0x7fffffff;
+const u32 kHalfCycle = 0x80000000u;
+const u32 kMaxFrequency = 1u << 30;  // Plaits' kMaxFrequency, 0.25 cycles per sample
+const u32 kMinFrequency = 4295;      // Plaits' kMinFrequency, 1e-6 cycles per sample
+
+inline i32 mul(i32 a, i32 b) { return opxy::q31::multiply(a, b); }  // a * b / 2^31
+inline i32 clamp(i32 x, i32 low, i32 high) { return x < low ? low : x > high ? high : x; }
+inline u32 clampu(u32 x, u32 low, u32 high) { return x < low ? low : x > high ? high : x; }
+inline i32 maximum(i32 a, i32 b) { return a > b ? a : b; }
+inline i32 minimum(i32 a, i32 b) { return a < b ? a : b; }
+inline i32 absolute(i32 x) { return x < 0 ? -x : x; }
+// A Q31 control from the OP-XY: 0..1, never negative.
+inline i32 unipolar(i32 q31) { return q31 < 0 ? 0 : q31; }
+
+// num / den in Q31, for 0 <= num: saturates to 1.0 when num >= den (and for
+// den 0). One 32-bit division with a 16-bit divisor, about 2^-15 precision.
+inline i32 ratio(u32 num, u32 den) {
+    if (num >= den) return kOne31;
+    const u32 shift = static_cast<u32>(__builtin_clz(den));
+    const u32 divisor = (den << shift) >> 16;  // 2^15..2^16 - 1
+    const u32 quotient = (num << shift) / (divisor + 1);
+    return quotient >= 65536u ? kOne31 : static_cast<i32>(quotient << 15);
+}
+
+// The reciprocal of a Q32 fraction x, as a normalising shift (x << shift is
+// d in [0.5, 1)) and scale = 1 / (2d) in Q31, applied by over() below.
+// Computed per chunk, only when x changes: one division and one Newton step.
+struct Reciprocal {
+    u32 value;
+    u32 shift;
+    i32 scale;
+};
+
+inline Reciprocal reciprocal(u32 x) {
+    Reciprocal r;
+    if (x == 0) x = 1;
+    r.value = x;
+    r.shift = static_cast<u32>(__builtin_clz(x));
+    const u32 normal = x << r.shift;  // 2^31..2^32 - 1: d = normal / 2^32 in [0.5, 1)
+    u32 seed = (0xffffffffu / (normal >> 16)) << 14;  // about 2^62 / normal = 1 / (2d) in Q31
+    i32 scale = seed > static_cast<u32>(kOne31) ? kOne31 : static_cast<i32>(seed);
+    const i32 product = mul(static_cast<i32>(normal >> 1), scale);  // d / (2d) = 0.5 in Q31
+    scale += mul(scale, (kOne30 - product) * 2);
+    r.scale = scale < 0 ? kOne31 : scale;
+    return r;
+}
+
+// num / x in Q30 through x's reciprocal, one multiply; 1.0 for num >= x.
+inline i32 over(u32 num, const Reciprocal& r) {
+    if (num >= r.value) return kOne30;
+    return mul(static_cast<i32>((num << r.shift) >> 1), r.scale);
+}
+
+// Where in a sample an edge fell, t = num / frequency in Q31, through the
+// reciprocal of the chunk's frequency: a multiply instead of a division,
+// recomputed only when the frequency changes. While the frequency moves by
+// more than a sixteenth within the chunk (a note's first chunk, a jump),
+// edges divide exactly.
+struct EdgeTimer {
+    Reciprocal r;
+    bool exact;
+
+    void init() {
+        r = reciprocal(1);
+        exact = true;
+    }
+    void prepare(u32 from, u32 to) {
+        if (to != r.value) r = reciprocal(to);
+        exact = (from > to ? from - to : to - from) > (to >> 4);
+    }
+    i32 at(u32 num, u32 frequency) const {
+        if (exact) return ratio(num, frequency);
+        const i32 t = over(num, r);
+        return t >= kOne30 ? kOne31 : t * 2;
+    }
+};
+
+// stmlib's polyBLEP residuals for an edge at t in Q31 (0..1 of a sample),
+// returned in Q31: the step's correction to this sample and the next.
+inline i32 this_blep(i32 t) { return mul(t, t) >> 1; }
+inline i32 next_blep(i32 t) {
+    const i32 u = kOne31 - t;
+    return -(mul(u, u) >> 1);
+}
+inline i32 next_integrated_blep(i32 t) {
+    const i32 t1 = t >> 1;
+    const i32 t2 = mul(t1, t1);
+    const i32 t4 = mul(t2, t2);
+    return 402653184 - t1 + t2 + (t2 >> 1) - t4;  // 0.1875 - t/2 + 1.5 (t/2)^2 - (t/2)^4
+}
+inline i32 this_integrated_blep(i32 t) { return next_integrated_blep(kOne31 - t); }
+
+// A frequency ratio of 2^(semitones / 12): a Q31 mantissa and an octave shift.
+struct Transposition {
+    i32 mantissa;  // 2^fraction / 2 in Q31
+    i32 shift;     // octaves + 1
+};
+
+// semitones in Q16, within +-127 semitones; exact to about 1e-9 (Plaits'
+// SemitonesToRatio steps by 1/256 semitone).
+inline Transposition transposition(i32 semitones) {
+    const i32 octaves = mul(semitones * 256, 178956971);  // / 12, Q24
+    const u32 fraction = static_cast<u32>(octaves) & 0xffffffu;
+    const u32 fine = (fraction >> 8) & 0xffu, weight = fraction & 0xffu;
+    const i32 low = kExp2Fine[fine], high = kExp2Fine[fine + 1];
+    const i32 fine_ratio = low + static_cast<i32>((static_cast<u32>(high - low) * weight) >> 8);
+    Transposition t;
+    t.mantissa = mul(kExp2[fraction >> 16], fine_ratio) * 2;  // Q30 product, below 2^31
+    t.shift = (octaves >> 24) + 1;
+    return t;
+}
+
+// f * ratio, saturating at Plaits' maximum frequency.
+inline u32 transpose(u32 f, const Transposition& t) {
+    if (f > kMaxFrequency) f = kMaxFrequency;
+    const u32 scaled = static_cast<u32>(mul(static_cast<i32>(f), t.mantissa));  // f * 2^fraction / 2
+    if (t.shift <= 0) return t.shift <= -31 ? 0 : scaled >> -t.shift;
+    if (t.shift >= 31 || scaled > (kMaxFrequency >> t.shift)) return kMaxFrequency;
+    return scaled << t.shift;
+}
+
+// stmlib::ParameterInterpolator over a 16-sample chunk: a linear ramp from the
+// state's previous value to the new one; the state follows it.
+const unsigned kChunk = 16;
+const unsigned kChunkShift = 4;
+
+struct Ramp {
+    i32 value, step;
+    // Truncating division: the ramp never passes its target.
+    Ramp(i32 state, i32 target) : value(state), step((target - state) / static_cast<i32>(kChunk)) {}
+    i32 next() { return value += step; }
+};
+
+// A value moving to a new target over a block's four chunks, a quarter of the
+// way each; Plaits interpolates its pulse widths per sample instead.
+const unsigned kChunks = 4;
+
+struct BlockRamp {
+    i32 from, to;  // Q31
+    i32 at(unsigned chunk) const { return from + (to - from) / static_cast<i32>(kChunks) * static_cast<i32>(chunk + 1); }
+    // The last chunk lands on the target exactly.
+    u32 pulse_width(unsigned chunk) const {
+        return static_cast<u32>(chunk + 1 == kChunks ? to : at(chunk)) << 1;
+    }
+    void retarget(i32 target, bool jump) {
+        from = jump ? target : to;
+        to = target;
+    }
+};
+
+// A Q30 table sample in Q15 or Q14 with a Q16 linear interpolation weight.
+inline i32 lerp15(const i16* table, u32 index, u32 weight) {
+    const i32 a = table[index], b = table[index + 1];
+    return a * 32768 + mul((b - a) * 32768, static_cast<i32>(weight << 15));
+}
+inline i32 lerp14(const i16* table, u32 index, u32 weight) {
+    const i32 a = table[index], b = table[index + 1];
+    return a * 65536 + mul((b - a) * 65536, static_cast<i32>(weight << 15));
+}
+
+// Plaits' Sine(phase) of a Q32 phase, Q30.
+inline i32 sine(u32 phase) { return lerp15(kSine, phase >> 23, (phase >> 7) & 0xffffu); }
+}  // namespace weave

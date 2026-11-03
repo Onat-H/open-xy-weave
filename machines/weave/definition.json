@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "id": "weave",
+  "name": "Weave",
+  "parameters": [
+    {
+      "id": "model",
+      "label": "Model",
+      "default": 0,
+      "mapping": {
+        "kind": "enum",
+        "labels": ["va", "wshp"]
+      },
+      "display": "enum"
+    },
+    {
+      "id": "harmonics",
+      "label": "Harmonic",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "timbre",
+      "label": "Timbre",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "morph",
+      "label": "Morph",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "aux",
+      "label": "Aux",
+      "control": 0,
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    }
+  ],
+  "presets": {
+    "init": {
+      "model": 0,
+      "harmonics": 0.5,
+      "timbre": 0.5,
+      "morph": 0.5,
+      "aux": 0
+    },
+    "Chorus Saw": {
+      "model": 0,
+      "harmonics": 0.53,
+      "timbre": 0,
+      "morph": 0.2,
+      "aux": 0
+    },
+    "Fifth Square": {
+      "model": 0,
+      "harmonics": 0.6,
+      "timbre": 0.35,
+      "morph": 0.9,
+      "aux": 0
+    },
+    "Sync Sweep": {
+      "model": 0,
+      "harmonics": 0.5,
+      "timbre": 0.7,
+      "morph": 0.6,
+      "aux": 1
+    },
+    "Soft Fold": {
+      "model": 0.75,
+      "harmonics": 0.5,
+      "timbre": 0.35,
+      "morph": 0.5,
+      "aux": 0
+    },
+    "Hard Fold": {
+      "model": 0.75,
+      "harmonics": 0.2,
+      "timbre": 0.85,
+      "morph": 0.8,
+      "aux": 0
+    },
+    "Bell Fold": {
+      "model": 0.75,
+      "harmonics": 0.5,
+      "timbre": 0.6,
+      "morph": 0.5,
+      "aux": 1
+    }
+  },
+  "resources": {
+    "voiceBytes": 432,
+    "voiceAlignment": 4,
+    "voiceCapacity": 128,
+    "sharedBytes": 0,
+    "outputPeakQ31": 488570880,
+    "display": {
+      "stateBytes": 24,
+      "stateAlignment": 4,
+      "paths": 2,
+      "points": 64,
+      "nodes": 10,
+      "texts": 16,
+      "palette": 16
+    }
+  },
+  "press": "page"
+}
