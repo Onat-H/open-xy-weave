@@ -9,7 +9,10 @@
       "default": 0,
       "mapping": {
         "kind": "enum",
-        "labels": ["va", "wshp"]
+        "labels": [
+          "va",
+          "wshp"
+        ]
       },
       "display": "enum"
     },
@@ -117,13 +120,13 @@
     "sharedBytes": 0,
     "outputPeakQ31": 488570880,
     "display": {
-      "stateBytes": 24,
+      "stateBytes": 320,
       "stateAlignment": 4,
       "paths": 2,
       "points": 64,
-      "nodes": 10,
+      "nodes": 107,
       "texts": 16,
-      "palette": 16
+      "palette": 4
     }
   },
   "press": "page"

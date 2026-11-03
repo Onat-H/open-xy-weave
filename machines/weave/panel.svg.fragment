@@ -25,23 +25,115 @@
 <text id="weave_text_13" transform="matrix(1 0 0 1 185 33)" fill="#707070" font-family="UniversNextPro-Light" font-size="13px">-</text>
 <text id="weave_text_14" transform="matrix(1 0 0 1 305 33)" fill="#707070" font-family="UniversNextPro-Light" font-size="13px">-</text>
 <text id="weave_text_15" transform="matrix(1 0 0 1 425 33)" fill="#707070" font-family="UniversNextPro-Light" font-size="13px">-</text>
-
-  <path id="weave_node_0" d="M-32 -32 L-28 -32 L-24 -32 L-20 -32 L-16 -32 L-12 -32 L-8 -32 L-4 -32 L0 -32 L4 -32 L8 -32 L12 -32 L16 -32 L20 -32 L24 -32 L28 -32 L32 -32 L32 -28 L32 -24 L32 -20 L32 -16 L32 -12 L32 -8 L32 -4 L32 0 L32 4 L32 8 L32 12 L32 16 L32 20 L32 24 L32 28 L32 32 L28 32 L24 32 L20 32 L16 32 L12 32 L8 32 L4 32 L0 32 L-4 32 L-8 32 L-12 32 L-16 32 L-20 32 L-24 32 L-28 32 L-32 32 L-32 28 L-32 24 L-32 20 L-32 16 L-32 12 L-32 8 L-32 4 L-32 0 L-32 -4 L-32 -8 L-32 -12 L-32 -16 L-32 -20 L-32 -24 L-32 -28 Z" fill="none" stroke="#ffffff" stroke-width="1"/>
-  <path id="weave_node_1" d="M-32 -32 L-28 -32 L-24 -32 L-20 -32 L-16 -32 L-12 -32 L-8 -32 L-4 -32 L0 -32 L4 -32 L8 -32 L12 -32 L16 -32 L20 -32 L24 -32 L28 -32 L32 -32 L32 -28 L32 -24 L32 -20 L32 -16 L32 -12 L32 -8 L32 -4 L32 0 L32 4 L32 8 L32 12 L32 16 L32 20 L32 24 L32 28 L32 32 L28 32 L24 32 L20 32 L16 32 L12 32 L8 32 L4 32 L0 32 L-4 32 L-8 32 L-12 32 L-16 32 L-20 32 L-24 32 L-28 32 L-32 32 L-32 28 L-32 24 L-32 20 L-32 16 L-32 12 L-32 8 L-32 4 L-32 0 L-32 -4 L-32 -8 L-32 -12 L-32 -16 L-32 -20 L-32 -24 L-32 -28 Z" fill="none" stroke="#ffffff" stroke-width="1"/>
-  <circle id="weave_palette_0" cx="640" cy="0" r="1" fill="#000000" stroke="#000000" stroke-width="1"/>
-  <circle id="weave_palette_1" cx="640" cy="0" r="1" fill="#111111" stroke="#111111" stroke-width="1"/>
-  <circle id="weave_palette_2" cx="640" cy="0" r="1" fill="#222222" stroke="#222222" stroke-width="1"/>
-  <circle id="weave_palette_3" cx="640" cy="0" r="1" fill="#333333" stroke="#333333" stroke-width="1"/>
-  <circle id="weave_palette_4" cx="640" cy="0" r="1" fill="#444444" stroke="#444444" stroke-width="1"/>
-  <circle id="weave_palette_5" cx="640" cy="0" r="1" fill="#555555" stroke="#555555" stroke-width="1"/>
-  <circle id="weave_palette_6" cx="640" cy="0" r="1" fill="#666666" stroke="#666666" stroke-width="1"/>
-  <circle id="weave_palette_7" cx="640" cy="0" r="1" fill="#777777" stroke="#777777" stroke-width="1"/>
-  <circle id="weave_palette_8" cx="640" cy="0" r="1" fill="#888888" stroke="#888888" stroke-width="1"/>
-  <circle id="weave_palette_9" cx="640" cy="0" r="1" fill="#999999" stroke="#999999" stroke-width="1"/>
-  <circle id="weave_palette_10" cx="640" cy="0" r="1" fill="#aaaaaa" stroke="#aaaaaa" stroke-width="1"/>
-  <circle id="weave_palette_11" cx="640" cy="0" r="1" fill="#bbbbbb" stroke="#bbbbbb" stroke-width="1"/>
-  <circle id="weave_palette_12" cx="640" cy="0" r="1" fill="#cccccc" stroke="#cccccc" stroke-width="1"/>
-  <circle id="weave_palette_13" cx="640" cy="0" r="1" fill="#dddddd" stroke="#dddddd" stroke-width="1"/>
-  <circle id="weave_palette_14" cx="640" cy="0" r="1" fill="#eeeeee" stroke="#eeeeee" stroke-width="1"/>
-  <circle id="weave_palette_15" cx="640" cy="0" r="1" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+<!-- Frame, model #323232: flat beam (va) or arch (wshp), cloth beam, posts. -->
+<path id="weave_node_10" transform="matrix(1 0 0 1 20 44)" d="M0,0 L440,0 L440,6 L0,6 Z" fill="#323232" stroke="#323232" stroke-width="0.5"/>
+<path id="weave_node_11" transform="matrix(1 0 0 1 20 44)" d="M0,12 L40,8.6192 L80,5.5123 L120,2.931 L160,1.0844 L200,0.1221 L240,0.1221 L280,1.0844 L320,2.931 L360,5.5123 L400,8.6192 L440,12 L440,18 L400,14.6192 L360,11.5123 L320,8.931 L280,7.0844 L240,6.1221 L200,6.1221 L160,7.0844 L120,8.931 L80,11.5123 L40,14.6192 L0,18 Z" fill="#323232" stroke="#323232" stroke-width="0.5"/>
+<path id="weave_node_12" transform="matrix(1 0 0 1 20 178)" d="M0,0 L440,0 L440,6 L0,6 Z" fill="#323232" stroke="#323232" stroke-width="0.5"/>
+<path id="weave_node_13" transform="matrix(1 0 0 1 20 48)" d="M0,0 L5,0 L5,136 L0,136 Z" fill="#323232" stroke="#323232" stroke-width="0.5"/>
+<path id="weave_node_14" transform="matrix(1 0 0 1 455 48)" d="M0,0 L5,0 L5,136 L0,136 Z" fill="#323232" stroke="#323232" stroke-width="0.5"/>
+<!-- Warp, harmonic #646464: 34 threads, paired for va. -->
+<path id="weave_node_15" transform="matrix(1 0 0 1 40 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_16" transform="matrix(1 0 0 1 40 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_17" transform="matrix(1 0 0 1 65 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_18" transform="matrix(1 0 0 1 65 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_19" transform="matrix(1 0 0 1 90 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_20" transform="matrix(1 0 0 1 90 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_21" transform="matrix(1 0 0 1 115 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_22" transform="matrix(1 0 0 1 115 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_23" transform="matrix(1 0 0 1 140 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_24" transform="matrix(1 0 0 1 140 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_25" transform="matrix(1 0 0 1 165 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_26" transform="matrix(1 0 0 1 165 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_27" transform="matrix(1 0 0 1 190 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_28" transform="matrix(1 0 0 1 190 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_29" transform="matrix(1 0 0 1 215 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_30" transform="matrix(1 0 0 1 215 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_31" transform="matrix(1 0 0 1 240 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_32" transform="matrix(1 0 0 1 240 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_33" transform="matrix(1 0 0 1 265 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_34" transform="matrix(1 0 0 1 265 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_35" transform="matrix(1 0 0 1 290 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_36" transform="matrix(1 0 0 1 290 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_37" transform="matrix(1 0 0 1 315 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_38" transform="matrix(1 0 0 1 315 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_39" transform="matrix(1 0 0 1 340 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_40" transform="matrix(1 0 0 1 340 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_41" transform="matrix(1 0 0 1 365 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_42" transform="matrix(1 0 0 1 365 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_43" transform="matrix(1 0 0 1 390 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_44" transform="matrix(1 0 0 1 390 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_45" transform="matrix(1 0 0 1 415 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_46" transform="matrix(1 0 0 1 415 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_47" transform="matrix(1 0 0 1 440 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_48" transform="matrix(1 0 0 1 440 50)" d="M-0.6,0 L0.6,0 L0.6,128 L-0.6,128 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<!-- Fabric, morph #CDCDCD and harmonic #646464: one row per note. -->
+<path id="weave_node_49" transform="matrix(1 0 0 1 25 189)" d="M0,-1.3 L430,-1.3 L430,1.3 L0,1.3 Z" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.2"/>
+<path id="weave_node_50" transform="matrix(1 0 0 1 25 193)" d="M0,-1.3 L430,-1.3 L430,1.3 L0,1.3 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_51" transform="matrix(1 0 0 1 25 197)" d="M0,-1.3 L430,-1.3 L430,1.3 L0,1.3 Z" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.2"/>
+<path id="weave_node_52" transform="matrix(1 0 0 1 25 201)" d="M0,-1.3 L430,-1.3 L430,1.3 L0,1.3 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_53" transform="matrix(1 0 0 1 25 205)" d="M0,-1.3 L430,-1.3 L430,1.3 L0,1.3 Z" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.2"/>
+<path id="weave_node_54" transform="matrix(1 0 0 1 25 209)" d="M0,-1.3 L430,-1.3 L430,1.3 L0,1.3 Z" fill="#646464" stroke="#646464" stroke-width="0.2"/>
+<path id="weave_node_55" transform="matrix(1 0 0 1 25 213)" d="M0,-1.3 L430,-1.3 L430,1.3 L0,1.3 Z" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.2"/>
+<!-- AUX, morph #CDCDCD: 32 beads along its wave. -->
+<circle id="weave_node_56" transform="matrix(1 0 0 1 40 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_57" transform="matrix(1 0 0 1 50.3226 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_58" transform="matrix(1 0 0 1 60.6452 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_59" transform="matrix(1 0 0 1 70.9677 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_60" transform="matrix(1 0 0 1 81.2903 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_61" transform="matrix(1 0 0 1 91.6129 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_62" transform="matrix(1 0 0 1 101.9355 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_63" transform="matrix(1 0 0 1 112.2581 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_64" transform="matrix(1 0 0 1 122.5806 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_65" transform="matrix(1 0 0 1 132.9032 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_66" transform="matrix(1 0 0 1 143.2258 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_67" transform="matrix(1 0 0 1 153.5484 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_68" transform="matrix(1 0 0 1 163.871 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_69" transform="matrix(1 0 0 1 174.1935 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_70" transform="matrix(1 0 0 1 184.5161 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_71" transform="matrix(1 0 0 1 194.8387 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_72" transform="matrix(1 0 0 1 205.1613 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_73" transform="matrix(1 0 0 1 215.4839 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_74" transform="matrix(1 0 0 1 225.8065 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_75" transform="matrix(1 0 0 1 236.129 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_76" transform="matrix(1 0 0 1 246.4516 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_77" transform="matrix(1 0 0 1 256.7742 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_78" transform="matrix(1 0 0 1 267.0968 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_79" transform="matrix(1 0 0 1 277.4194 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_80" transform="matrix(1 0 0 1 287.7419 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_81" transform="matrix(1 0 0 1 298.0645 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_82" transform="matrix(1 0 0 1 308.3871 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_83" transform="matrix(1 0 0 1 318.7097 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_84" transform="matrix(1 0 0 1 329.0323 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_85" transform="matrix(1 0 0 1 339.3548 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_86" transform="matrix(1 0 0 1 349.6774 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_node_87" transform="matrix(1 0 0 1 360 112)" cx="0" cy="0" r="1.5" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<!-- OUT, morph #CDCDCD: the weft in two halves, each a thin ribbon drawn at scale 2. -->
+<path id="weave_node_0" transform="matrix(1 0 0 1 120 112)" d="M-40,-0.3 L-37.4194,-0.3 L-34.8387,-0.3 L-32.2581,-0.3 L-29.6774,-0.3 L-27.0968,-0.3 L-24.5161,-0.3 L-21.9355,-0.3 L-19.3548,-0.3 L-16.7742,-0.3 L-14.1935,-0.3 L-11.6129,-0.3 L-9.0323,-0.3 L-6.4516,-0.3 L-3.871,-0.3 L-1.2903,-0.3 L1.2903,-0.3 L3.871,-0.3 L6.4516,-0.3 L9.0323,-0.3 L11.6129,-0.3 L14.1935,-0.3 L16.7742,-0.3 L19.3548,-0.3 L21.9355,-0.3 L24.5161,-0.3 L27.0968,-0.3 L29.6774,-0.3 L32.2581,-0.3 L34.8387,-0.3 L37.4194,-0.3 L40,-0.3 L40,0.3 L37.4194,0.3 L34.8387,0.3 L32.2581,0.3 L29.6774,0.3 L27.0968,0.3 L24.5161,0.3 L21.9355,0.3 L19.3548,0.3 L16.7742,0.3 L14.1935,0.3 L11.6129,0.3 L9.0323,0.3 L6.4516,0.3 L3.871,0.3 L1.2903,0.3 L-1.2903,0.3 L-3.871,0.3 L-6.4516,0.3 L-9.0323,0.3 L-11.6129,0.3 L-14.1935,0.3 L-16.7742,0.3 L-19.3548,0.3 L-21.9355,0.3 L-24.5161,0.3 L-27.0968,0.3 L-29.6774,0.3 L-32.2581,0.3 L-34.8387,0.3 L-37.4194,0.3 L-40,0.3 Z" fill="none" stroke="#CDCDCD" stroke-width="1.3" stroke-linejoin="round"/>
+<path id="weave_node_1" transform="matrix(1 0 0 1 280 112)" d="M-40,-0.3 L-37.4194,-0.3 L-34.8387,-0.3 L-32.2581,-0.3 L-29.6774,-0.3 L-27.0968,-0.3 L-24.5161,-0.3 L-21.9355,-0.3 L-19.3548,-0.3 L-16.7742,-0.3 L-14.1935,-0.3 L-11.6129,-0.3 L-9.0323,-0.3 L-6.4516,-0.3 L-3.871,-0.3 L-1.2903,-0.3 L1.2903,-0.3 L3.871,-0.3 L6.4516,-0.3 L9.0323,-0.3 L11.6129,-0.3 L14.1935,-0.3 L16.7742,-0.3 L19.3548,-0.3 L21.9355,-0.3 L24.5161,-0.3 L27.0968,-0.3 L29.6774,-0.3 L32.2581,-0.3 L34.8387,-0.3 L37.4194,-0.3 L40,-0.3 L40,0.3 L37.4194,0.3 L34.8387,0.3 L32.2581,0.3 L29.6774,0.3 L27.0968,0.3 L24.5161,0.3 L21.9355,0.3 L19.3548,0.3 L16.7742,0.3 L14.1935,0.3 L11.6129,0.3 L9.0323,0.3 L6.4516,0.3 L3.871,0.3 L1.2903,0.3 L-1.2903,0.3 L-3.871,0.3 L-6.4516,0.3 L-9.0323,0.3 L-11.6129,0.3 L-14.1935,0.3 L-16.7742,0.3 L-19.3548,0.3 L-21.9355,0.3 L-24.5161,0.3 L-27.0968,0.3 L-29.6774,0.3 L-32.2581,0.3 L-34.8387,0.3 L-37.4194,0.3 L-40,0.3 Z" fill="none" stroke="#CDCDCD" stroke-width="1.3" stroke-linejoin="round"/>
+<!-- Where the warp passes over the weft, harmonic #646464. -->
+<path id="weave_node_88" transform="matrix(1 0 0 1 62 112)" d="M-0.9,-6 L0.9,-6 L0.9,6 L-0.9,6 Z" fill="#646464" stroke="#000000" stroke-width="0.8"/>
+<path id="weave_node_89" transform="matrix(1 0 0 1 112 112)" d="M-0.9,-6 L0.9,-6 L0.9,6 L-0.9,6 Z" fill="#646464" stroke="#000000" stroke-width="0.8"/>
+<path id="weave_node_90" transform="matrix(1 0 0 1 162 112)" d="M-0.9,-6 L0.9,-6 L0.9,6 L-0.9,6 Z" fill="#646464" stroke="#000000" stroke-width="0.8"/>
+<path id="weave_node_91" transform="matrix(1 0 0 1 212 112)" d="M-0.9,-6 L0.9,-6 L0.9,6 L-0.9,6 Z" fill="#646464" stroke="#000000" stroke-width="0.8"/>
+<path id="weave_node_92" transform="matrix(1 0 0 1 262 112)" d="M-0.9,-6 L0.9,-6 L0.9,6 L-0.9,6 Z" fill="#646464" stroke="#000000" stroke-width="0.8"/>
+<path id="weave_node_93" transform="matrix(1 0 0 1 312 112)" d="M-0.9,-6 L0.9,-6 L0.9,6 L-0.9,6 Z" fill="#646464" stroke="#000000" stroke-width="0.8"/>
+<path id="weave_node_94" transform="matrix(1 0 0 1 362 112)" d="M-0.9,-6 L0.9,-6 L0.9,6 L-0.9,6 Z" fill="#646464" stroke="#000000" stroke-width="0.8"/>
+<path id="weave_node_95" transform="matrix(1 0 0 1 412 112)" d="M-0.9,-6 L0.9,-6 L0.9,6 L-0.9,6 Z" fill="#646464" stroke="#000000" stroke-width="0.8"/>
+<!-- Shuttle, timbre #969696: every part is placed at the shuttle centre. -->
+<path id="weave_node_96" transform="matrix(1 0 0 1 398 112)" d="M-38,0 L-30.7969,-4.5938 L-21.625,-7.875 L-11.1406,-9.8438 L0,-10.5 L11.1406,-9.8438 L21.625,-7.875 L30.7969,-4.5938 L38,0 L30.7969,4.5938 L21.625,7.875 L11.1406,9.8438 L0,10.5 L-11.1406,9.8438 L-21.625,7.875 L-30.7969,4.5938 Z" fill="#969696" stroke="#000000" stroke-width="1.2"/>
+<path id="weave_node_97" transform="matrix(1 0 0 1 398 112)" d="M-15,-2.5 L-12,-5.5 L12,-5.5 L15,-2.5 L15,2.5 L12,5.5 L-12,5.5 L-15,2.5 Z" fill="#141414" stroke="#141414" stroke-width="0.3"/>
+<path id="weave_node_98" transform="matrix(1 0 0 1 398 112)" d="M-11,-1.5 L-9,-3.5 L9,-3.5 L11,-1.5 L11,1.5 L9,3.5 L-9,3.5 L-11,1.5 Z" fill="#F4F4F4" stroke="#F4F4F4" stroke-width="0.3"/>
+<path id="weave_node_99" transform="matrix(1 0 0 1 398 112)" d="M-6.8,-3.5 L-5.2,-3.5 L-5.2,3.5 L-6.8,3.5 Z" fill="#323232" stroke="#323232" stroke-width="0.2"/>
+<path id="weave_node_100" transform="matrix(1 0 0 1 398 112)" d="M-0.8,-3.5 L0.8,-3.5 L0.8,3.5 L-0.8,3.5 Z" fill="#323232" stroke="#323232" stroke-width="0.2"/>
+<path id="weave_node_101" transform="matrix(1 0 0 1 398 112)" d="M5.2,-3.5 L6.8,-3.5 L6.8,3.5 L5.2,3.5 Z" fill="#323232" stroke="#323232" stroke-width="0.2"/>
+<circle id="weave_node_102" transform="matrix(1 0 0 1 398 112)" cx="25" cy="-3" r="2.6" fill="#141414" stroke="#141414" stroke-width="0.2"/>
+<circle id="weave_node_103" transform="matrix(1 0 0 1 398 112)" cx="25.8" cy="-3.8" r="0.8" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0.1"/>
+<path id="weave_node_104" transform="matrix(1 0 0 1 398 112)" d="M44,-6 L46.2222,-4 L47.5556,-2 L48,0 L47.5556,2 L46.2222,4 L44,6 L45.4444,4 L46.3111,2 L46.6,0 L46.3111,-2 L45.4444,-4 Z" fill="#969696" stroke="#969696" stroke-width="0.3"/>
+<path id="weave_node_105" transform="matrix(1 0 0 1 398 112)" d="M50,-8 L52.7778,-5.3333 L54.4444,-2.6667 L55,0 L54.4444,2.6667 L52.7778,5.3333 L50,8 L52,5.3333 L53.2,2.6667 L53.6,0 L53.2,-2.6667 L52,-5.3333 Z" fill="#969696" stroke="#969696" stroke-width="0.3"/>
+<path id="weave_node_106" transform="matrix(1 0 0 1 398 112)" d="M56,-10 L59.3333,-6.6667 L61.3333,-3.3333 L62,0 L61.3333,3.3333 L59.3333,6.6667 L56,10 L58.5556,6.6667 L60.0889,3.3333 L60.6,0 L60.0889,-3.3333 L58.5556,-6.6667 Z" fill="#969696" stroke="#969696" stroke-width="0.3"/>
+<!-- Palette: the weft heard (0, 2) and the weft not heard (1, 3), parked off screen. -->
+<circle id="weave_palette_0" transform="matrix(1 0 0 1 640 300)" cx="0" cy="0" r="1" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="1.3"/>
+<circle id="weave_palette_1" transform="matrix(1 0 0 1 640 300)" cx="0" cy="0" r="1" fill="#000000" stroke="#CDCDCD" stroke-width="0.45"/>
+<circle id="weave_palette_2" transform="matrix(1 0 0 1 640 300)" cx="0" cy="0" r="1" fill="#CDCDCD" stroke="#CDCDCD" stroke-width="0.4"/>
+<circle id="weave_palette_3" transform="matrix(1 0 0 1 640 300)" cx="0" cy="0" r="1" fill="#000000" stroke="#CDCDCD" stroke-width="0.8"/>
 </g>

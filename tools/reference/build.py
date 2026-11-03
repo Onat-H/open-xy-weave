@@ -56,7 +56,7 @@ def main():
              '-c', str(source), '-o', str(obj)])
         objects.append(obj)
     # The port as the SDK compiles a machine for the host.
-    for source in [HERE / 'port.cpp', HERE / 'compare.cpp']:
+    for source in [HERE / 'port.cpp', HERE / 'compare.cpp', ROOT / 'machines' / 'weave' / 'tables.cpp']:
         obj = out / (source.stem + '.o')
         run([args.cxx, '-std=c++11', '-O2', '-Wall', '-Werror', f'-I{Path(args.sdk) / "sdk" / "include"}',
              f'-I{ROOT / "machines" / "weave"}', f'-I{HERE}', '-c', str(source), '-o', str(obj)])

@@ -2,5 +2,8 @@
   "schema": 1,
   "sdk": "1.9",
   "kind": "synth",
-  "description": "After Mutable Instruments Plaits: its macro-oscillator models in fixed point."
+  "description": "After Mutable Instruments Plaits: its macro-oscillator models in fixed point.",
+  "sources": [
+    "tables.cpp"
+  ]
 }

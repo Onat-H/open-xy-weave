@@ -37,6 +37,7 @@ jobs:
         run: |
           python tools/reference/upstream.py
           python tools/tables.py --check
+          python tools/panel.py --check
           python tools/reference/build.py --cxx clang++
   firmware:
     runs-on: windows-latest

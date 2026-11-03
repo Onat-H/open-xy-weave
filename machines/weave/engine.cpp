@@ -12,11 +12,6 @@ const i32 kAuxGain[kModels] = {1717986918, 1288490189};  // 0.8, 0.6
 // definition.json is 2^30 times this, 488,570,880.
 const i32 kOutputLevel = 977141760;
 
-inline u32 model_from(i32 q31) {
-    const u32 model = (static_cast<u32>(unipolar(q31)) >> 16) * kModels >> 15;
-    return model < kModels ? model : kModels - 1;
-}
-
 inline void restart(Voice& voice) {
     if (voice.model == kVirtualAnalog) voice.virtual_analog.init();
     else voice.waveshaping.init();

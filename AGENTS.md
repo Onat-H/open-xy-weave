@@ -3,8 +3,10 @@
 This repository holds Weave (`weave`), after Mutable Instruments Plaits. The
 machine is in `machines/weave`; `tools/` holds its table generator and the
 comparison with upstream Plaits (`tools/reference/build.py`), which must pass
-after every DSP change. `machines/weave/tables.h` is generated: edit
-`tools/tables.py`, not the header. Read README.md and use the [Open-XY SDK](https://github.com/etcetc000/open-xy)
+after every DSP change. `machines/weave/tables.h`, `tables.cpp` and
+`panel.svg.fragment` are generated: edit `tools/tables.py` or `tools/panel.py`,
+not their output. On the loom each element keeps the grey of the header column
+whose control moves it (README, Screen). Read README.md and use the [Open-XY SDK](https://github.com/etcetc000/open-xy)
 on `staging`, normally checked out beside this repository as `../open-xy`.
 Adjust that path if the user already has the SDK elsewhere.
 

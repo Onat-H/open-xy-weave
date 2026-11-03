@@ -25,6 +25,27 @@ noon on OUT. Each voice is one Plaits voice without its low-pass gate and
 envelope: the OP-XY's envelope, filter and level follow. The Model control's
 numbering changes as models are added, until the set is complete.
 
+## Screen
+
+A loom, drawn by [tools/panel.py](tools/panel.py) and moved by
+[display.cpp](machines/weave/display.cpp). Each element carries the grey of the
+header column whose control moves it, as stock OP-XY pages do:
+
+| Column | Grey | Element |
+| --- | --- | --- |
+| model | `#323232` | The frame: a flat beam for va, an arch for wshp |
+| harmonic | `#646464` | The warp: va doubles each thread as the detune grows; wshp spaces the threads by the selected waveshaper's curve |
+| timbre | `#969696` | The shuttle, with one to three pull arcs as Timbre rises |
+| morph | `#CDCDCD` | The weft: OUT as a thread, AUX as beads, and the fabric |
+
+The weft is the sound: whenever a control changes, the display renders the
+selected model's own engine at 1/64 cycle per sample, shaped as for a 55 Hz
+note, and shows two cycles. The output Aux lets you hear is drawn bold (thread)
+or filled (beads); the other thin or hollow. A note sends the shuttle across
+in 0.15 s, an exponential ease-out that weaves the wave in behind it, and adds a
+row of fabric; with reduced motion the shuttle stays at rest. The artwork is
+grayscale throughout, so the installer's grayscale option leaves it unchanged.
+
 ## Develop
 
 Keep the [SDK](https://github.com/etcetc000/open-xy) beside this repository as
@@ -39,14 +60,20 @@ python ../open-xy/tools/serve_harness.py --preview ../previews/weave-001
 On macOS, `--cxx "$(brew --prefix llvm)/bin/clang++"` (Homebrew `llvm` and `lld`).
 `machines/weave/tests/sound.cpp` checks the declared peak, tuning within 5
 cents, sound at every control corner, DC on the symmetric shapes,
-deterministic restarts, model changes and extreme pitches.
+deterministic restarts, model changes and extreme pitches;
+`machines/weave/tests/display.cpp` checks valid frames and distinct outline
+points at every control corner, the shuttle's run, fabric rows, reduced motion,
+the pull arcs, the frame per model, the warp and which output is heard.
+`panel.svg.fragment`, `tables.h` and `tables.cpp` are generated: edit
+`tools/panel.py` or `tools/tables.py`, then run them (`--check` verifies).
 
 ### Comparison with upstream Plaits
 
 ```sh
 python tools/reference/upstream.py      # pinned eurorack and stmlib into local/upstream
 python tools/reference/build.py         # builds both, compares, exits 1 on failure
-python tools/tables.py --check          # machines/weave/tables.h matches its generator
+python tools/tables.py --check          # machines/weave/tables.h and tables.cpp match their generator
+python tools/panel.py --check           # machines/weave/panel.svg.fragment matches its generator
 ```
 
 `build.py` compiles upstream Plaits' engines (float) and Weave's (fixed point)
