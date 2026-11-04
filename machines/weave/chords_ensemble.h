@@ -40,24 +40,28 @@ class Ensemble {
     }
 
     // amount and depth Q31; left and right Q29, in place. A channel not
-    // wanted keeps its dry signal; both lines are written regardless.
-    void process(i32 amount, i32 depth, i32* left, i32* right, bool want_left, bool want_right) {
+    // wanted keeps its dry signal; both lines are written regardless. At half
+    // the rate (shift 1) the LFOs step twice as far and the delays count half
+    // as many samples.
+    void process(i32 amount, i32 depth, u32 shift, i32* left, i32* right, bool want_left, bool want_right) {
         const i32 dry = kOne31 - (amount >> 1);
         const i32 wet_gain = mul(kTwoTaps, amount);  // each tap's 0.33 times amount, and 2 for Q28
-        const i32 a = mul(depth, 1342177280), b = mul(depth, 134217728);  // 160 depth and 16 depth, / 256
+        const i32 a = mul(depth, 1342177280) >> shift, b = mul(depth, 134217728) >> shift;  // 160 depth and 16 depth, / 256
+        const i32 centre = (192 << 22) >> shift;
+        const u32 slow = 67289u << shift, fast = 589980u << shift;  // 0.75 Hz, 6.57 Hz
         const bool wet = amount != 0;
         for (unsigned i = 0; i < kChunk; ++i) {
             write_ = (write_ - 1) & (kSize - 1);
-            phase_1_ += 67289;   // 0.75 Hz
-            phase_2_ += 589980;  // 6.57 Hz
+            phase_1_ += slow;
+            phase_2_ += fast;
             line_[write_] = store(left[i]);
             line_[(write_ + kRight) & (kSize - 1)] = store(right[i]);
             if (!wet) continue;
             // Plaits' SineRaw: lut_sine without interpolation. Delays in
             // samples, Q22: 192 + 160 depth slow + 16 depth fast.
-            const i32 mod_1 = mul(kSine[phase_1_ >> 23], a) + mul(kSine[phase_2_ >> 23], b) + (192 << 22);
-            const i32 mod_2 = mul(kSine[(phase_1_ + kOneThird) >> 23], a) + mul(kSine[(phase_2_ + kOneThird) >> 23], b) + (192 << 22);
-            const i32 mod_3 = mul(kSine[(phase_1_ + kTwoThirds) >> 23], a) + mul(kSine[(phase_2_ + kTwoThirds) >> 23], b) + (192 << 22);
+            const i32 mod_1 = mul(kSine[phase_1_ >> 23], a) + mul(kSine[phase_2_ >> 23], b) + centre;
+            const i32 mod_2 = mul(kSine[(phase_1_ + kOneThird) >> 23], a) + mul(kSine[(phase_2_ + kOneThird) >> 23], b) + centre;
+            const i32 mod_3 = mul(kSine[(phase_1_ + kTwoThirds) >> 23], a) + mul(kSine[(phase_2_ + kTwoThirds) >> 23], b) + centre;
             if (want_left) {
                 const i32 chorus = tap(0, mod_1) + tap(0, mod_2) + tap(kRight, mod_3);  // Q28
                 left[i] = mul(chorus, wet_gain) + mul(left[i], dry);

@@ -20,16 +20,42 @@ const i32 kAuxGain[kModels] = {
 // definition.json is 2^30 times this, 488,570,880.
 const i32 kOutputLevel = 977141760;
 
-// One output after Plaits' ChannelPostProcessor, clipped as its codec clips.
-inline i32 post(Limiter& limiter, i32 x, i32 gain) {
-    const i32 y = gain < 0 ? limiter.process(x, -gain) : clamp(mul(x, gain), -(1 << 27), 1 << 27) * 4;
-    return clamp(y, -kOne29, kOne29);
+// One output's samples after Plaits' ChannelPostProcessor, clipped as its
+// codec clips: the limiter for a negative gain, else the gain, whose clip at
+// +-1 is already its range.
+template <unsigned kSpan>
+inline void post(Limiter& limiter, const i32* in, i32 gain, i32* out) {
+    if (gain < 0) {
+        for (unsigned i = 0; i < kSpan; ++i) out[i] = clamp(limiter.process(in[i], -gain), -kOne29, kOne29);
+    } else {
+        for (unsigned i = 0; i < kSpan; ++i) out[i] = clamp(mul(in[i], gain), -(1 << 27), 1 << 27) * 4;
+    }
+}
+
+// A chunk's OUT and AUX post-processed, then OUT crossfaded to AUX; at either
+// end of Aux the other output is neither rendered nor post-processed.
+template <unsigned kSpan>
+inline void finish(Voice& voice, u32 model, const i32* out, const i32* aux, i32 aux_mix, i32* to) {
+    i32 o[kSpan], a[kSpan];
+    const bool want_out = aux_mix < kOne31, want_aux = aux_mix > 0;
+    if (want_out) post<kSpan>(voice.limiter[0], out, kOutGain[model], o);
+    if (want_aux) post<kSpan>(voice.limiter[1], aux, kAuxGain[model], a);
+    if (!want_aux) {
+        for (unsigned i = 0; i < kSpan; ++i) to[i] = mul(o[i] * 2, kOutputLevel);
+    } else if (!want_out) {
+        for (unsigned i = 0; i < kSpan; ++i) to[i] = mul(a[i] * 2, kOutputLevel);
+    } else {
+        for (unsigned i = 0; i < kSpan; ++i) to[i] = mul((o[i] + mul(a[i] - o[i], aux_mix)) * 2, kOutputLevel);
+    }
 }
 
 // Eco renders below 2.76 kHz (Q32 cycles at 44.1 kHz), where a model's
-// highest frequency at half the rate holds the note; additive below 689 Hz,
-// where its spectrum still lies mostly below the half rate's Nyquist.
-inline u32 eco_below(u32 model) { return model == kAdditive ? 1u << 26 : 1u << 28; }
+// highest frequency at half the rate holds the note; additive below 689 Hz
+// and the string machine (its chords two octaves up) below 1.38 kHz, where
+// their spectra still lie mostly below the half rate's Nyquist.
+inline u32 eco_below(u32 model) {
+    return model == kAdditive ? 1u << 26 : model == kStringMachine ? 1u << 27 : 1u << 28;
+}
 
 inline void restart(Voice& voice) {
     engine_init(voice.engine, voice.model);
@@ -109,35 +135,24 @@ inline void render(Voice& voice, Shared& shared, u32, opxy::Output output,
     engine_prepare(voice.engine, model, controls, at_rate(pitch[0], shift));
 
     const bool want_out = aux_mix < kOne31, want_aux = aux_mix > 0;
-    const i32 out_gain = kOutGain[model], aux_gain = kAuxGain[model];
-    // At Eco two chunks fill the block, numbered 0 and 3 so that a value
-    // stepped across a block's chunks still lands on its target.
-    const unsigned span = kChunk << shift;
-    for (unsigned part = 0; part < (kChunks >> shift); ++part) {
-        const unsigned chunk = shift ? part * 3 : part;
-        i32 out[2 * kChunk], aux[2 * kChunk];
-        i32* const o_at = shift ? out + kChunk : out;
-        i32* const a_at = shift ? aux + kChunk : aux;
-        engine_render(voice.engine, model, chunk, at_rate(pitch[part * span], shift), o_at, a_at, want_out, want_aux);
-        // The half-rate samples sit in the buffers' second halves; the twice
-        // as many written from the start never pass one still to be read.
-        if (shift) {
-            if (want_out) upsample(voice.history[0], o_at, out);
-            if (want_aux) upsample(voice.history[1], a_at, aux);
+    if (!shift) {
+        for (unsigned chunk = 0; chunk < kChunks; ++chunk) {
+            i32 out[kChunk], aux[kChunk];
+            engine_render(voice.engine, model, chunk, pitch[chunk * kChunk], out, aux, want_out, want_aux);
+            finish<kChunk>(voice, model, out, aux, aux_mix, output + chunk * kChunk);
         }
-        // Each output post-processed as Plaits does, then OUT crossfades to AUX;
-        // at either end of Aux the other output is not rendered or post-processed.
-        i32* const to = output + part * span;
-        if (!want_aux) {
-            for (unsigned i = 0; i < span; ++i) to[i] = mul(post(voice.limiter[0], out[i], out_gain) * 2, kOutputLevel);
-        } else if (!want_out) {
-            for (unsigned i = 0; i < span; ++i) to[i] = mul(post(voice.limiter[1], aux[i], aux_gain) * 2, kOutputLevel);
-        } else {
-            for (unsigned i = 0; i < span; ++i) {
-                const i32 o = post(voice.limiter[0], out[i], out_gain);
-                const i32 a = post(voice.limiter[1], aux[i], aux_gain);
-                to[i] = mul((o + mul(a - o, aux_mix)) * 2, kOutputLevel);
-            }
+    } else {
+        // At Eco two chunks fill the block, numbered 0 and 3 so that a value
+        // stepped across a block's chunks still lands on its target. The
+        // half-rate samples sit in the buffers' second halves; the twice as
+        // many written from the start never pass one still to be read.
+        for (unsigned part = 0; part < 2; ++part) {
+            i32 out[2 * kChunk], aux[2 * kChunk];
+            engine_render(voice.engine, model, part * 3, at_rate(pitch[part * 2 * kChunk], 1), out + kChunk, aux + kChunk,
+                          want_out, want_aux);
+            if (want_out) upsample(voice.history[0], out + kChunk, out);
+            if (want_aux) upsample(voice.history[1], aux + kChunk, aux);
+            finish<2 * kChunk>(voice, model, out, aux, aux_mix, output + part * 2 * kChunk);
         }
     }
     if (arpeggio) voice.engine.chiptune.hand_back(shared.arpeggiator, shared.random);

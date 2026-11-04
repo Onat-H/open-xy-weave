@@ -31,6 +31,7 @@ class SixOpEngine {
     static const bool kPorted = true;
 
     void init(u32 bank) {
+        shift_ = 0;
         bank_ = bank;
         patch_ = kNoPatch;
         setting_up_ = false;
@@ -64,6 +65,7 @@ class SixOpEngine {
         // Pow2Fast<1>((0.5 - morph) * 8) and Pow2Fast<1>(-|morph - 0.3| * 8).
         ad_ = six_op::pow2_linear((kOne30 - c.morph) >> 4);
         release_ = six_op::pow2_linear(-(absolute(c.morph - 644245120) >> 4));
+        shift_ = c.rate_shift;
     }
 
     void render(unsigned chunk, u32 f0, i32* out, i32* aux, bool, bool) {
@@ -81,8 +83,11 @@ class SixOpEngine {
             for (unsigned i = 0; i < kChunk; ++i) out[i] = aux[i] = 0;
             return;
         }
+        // At half the rate a chunk lasts twice as long: the LFO steps twice,
+        // and chunk 0 renders where chunk 1 does at the full rate.
         lfo_.step(patch_);
-        if (!(chunk & 1)) {
+        if (shift_) lfo_.step(patch_);
+        if (shift_ ? chunk != 0 : !(chunk & 1)) {
             for (unsigned i = 0; i < kChunk; ++i) out[i] = aux[i] = pending_[i];
             return;
         }
@@ -118,8 +123,10 @@ class SixOpEngine {
         }
         const u32 patch = patch_, word = kSixOpPatch[patch], algorithm = word & 31u;
         const bool gate = high_;
-        // A render's rate is its 32 samples, times each operator's rate scaling.
-        const Scale attack = {ad_.mantissa, ad_.exponent + 5}, release = {release_.mantissa, release_.exponent + 5};
+        // A render's rate is its 32 samples (64 at half the rate), times each
+        // operator's rate scaling.
+        const i32 samples = 5 + static_cast<i32>(shift_);
+        const Scale attack = {ad_.mantissa, ad_.exponent + samples}, release = {release_.mantissa, release_.exponent + samples};
         const i32 pitch = pitch_envelope_.render(gate, kSixOpPitchLevel + patch * 4, kSixOpPitchRate + patch * 4,
                                                  attack, release);
         const u32 f = exp2_times(f0, pitch + lfo_.pitch_mod(patch));
@@ -129,7 +136,7 @@ class SixOpEngine {
         gate_ = gate;
         if (note_on) {
             velocity_ = normalized_velocity(accent_);
-            note_ = note_of(note_frequency_);
+            note_ = note_of(note_frequency_ >> shift_);  // the note, at either rate
             if (word & (1u << 8))
                 for (unsigned i = 0; i < kOperators; ++i) operators_[i].phase = 0;
         }
@@ -141,7 +148,7 @@ class SixOpEngine {
             const u32 q = patch * kOperators + i, bits = kSixOpOperator[q], ratio = kSixOpRatio[q];
             // The patch's ratio of the note (pitch modulated), or a fixed frequency; below Nyquist.
             if (bits & (1u << 6)) {
-                frequency[i] = ratio;
+                frequency[i] = ratio << shift_;  // a fixed frequency in Hz: twice the cycles at half the rate
             } else {
                 const u64 scaled = wide(f, ratio) >> (bits & 63u);
                 frequency[i] = scaled > kHalfCycle ? kHalfCycle : static_cast<u32>(scaled);
@@ -189,5 +196,6 @@ class SixOpEngine {
     u32 index_, note_frequency_;
     i32 accent_, brightness_;
     six_op::Scale ad_, release_;
+    u32 shift_;  // Controls' rate_shift
 };
 }  // namespace weave

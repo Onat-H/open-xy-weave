@@ -234,6 +234,7 @@ class ZOscillator {
 class GrainEngine {
  public:
     void init() {
+        a4_ = kA4;
         grainlet_[0].init();
         grainlet_[1].init();
         z_oscillator_.init();
@@ -245,10 +246,13 @@ class GrainEngine {
     void prepare(const Controls& c, u32 f0) {
         if (f0 > kMaxFrequency) f0 = kMaxFrequency;
         formant_ = transposition(mul(c.timbre, 84 << 16) - 45 * 65536);  // note 24 + 84 timbre, from A4
+        a4_ = kA4 << c.rate_shift;  // a pitch in Hz: twice the cycles at half the rate
         ratio_ = transposition(mul(c.harmonics, 48 << 16) - 24 * 65536);  // -24 + 48 harmonics semitones
         cutoff_ = transposition(mul(c.timbre, 96 << 16));                 // the note + 96 timbre semitones
         const i32 bleed = c.harmonics < kOne30 ? kOne31 - c.harmonics * 2 : 0;
-        const i32 reach = f0 >= 178956971u ? 0 : kOne31 - static_cast<i32>(f0) * 12;  // max(1 - 24 f0, 0)
+        // max(1 - 24 f0, 0), on the note's own frequency at either rate.
+        const u32 note = f0 >> c.rate_shift;
+        const i32 reach = note >= 178956971u ? 0 : kOne31 - static_cast<i32>(note) * 12;
         shape_.retarget(708669604 + mul(c.morph - 708669604, reach), !primed_);  // 0.33 + (morph - 0.33) reach
         bleed_.retarget(bleed + mul(bleed, kOne31 - bleed), !primed_);         // bleed (2 - bleed)
         mode_.retarget(c.harmonics, !primed_);
@@ -261,7 +265,7 @@ class GrainEngine {
 
     void render(unsigned chunk, u32 f0, i32* out, i32* aux, bool, bool want_aux) {
         const GrainShape grain = grain_shape(shape_.value(chunk), bleed_.value(chunk));
-        const u32 formant = transpose(kA4, formant_);
+        const u32 formant = transpose(a4_, formant_);
         grainlet_[0].render(f0, formant, grain, out);
         grainlet_[1].render(f0, transpose(formant, ratio_), grain, aux);
         for (unsigned i = 0; i < kChunk; ++i) out[i] = dc_blocker_[0].process(out[i] + aux[i]);
@@ -280,6 +284,7 @@ class GrainEngine {
     bool primed_;
     // Per block.
     Transposition formant_, ratio_, cutoff_;
+    u32 a4_;
     BlockRamp shape_, bleed_, mode_, contour_;
 };
 }  // namespace weave

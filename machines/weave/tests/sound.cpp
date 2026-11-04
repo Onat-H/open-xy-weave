@@ -204,8 +204,9 @@ void tuning() {
     }
     // At Eco the models that halve their rate keep their level, stay in
     // bounds, and the three tuned above stay in tune.
-    const int halving[] = {weave::kVirtualAnalog, weave::kWaveshaping, weave::kFm, weave::kAdditive, weave::kWavetable,
-                           weave::kChord, weave::kVirtualAnalogVcf, weave::kPhaseDistortion, weave::kWaveTerrain,
+    const int halving[] = {weave::kVirtualAnalog, weave::kWaveshaping, weave::kFm, weave::kGrain, weave::kAdditive,
+                           weave::kWavetable, weave::kChord, weave::kVirtualAnalogVcf, weave::kPhaseDistortion,
+                           weave::kSixOpA, weave::kSixOpB, weave::kSixOpC, weave::kWaveTerrain, weave::kStringMachine,
                            weave::kChiptune};
     const double notes_eco[] = {55.0, 220.0, 440.0};
     for (int model : halving) {

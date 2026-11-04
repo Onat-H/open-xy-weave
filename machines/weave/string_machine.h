@@ -37,6 +37,7 @@ class StringMachineEngine {
         opening_ = transposition(0);
         amount_ = 0;
         depth_ = 0;
+        shift_ = 0;
     }
 
     // Plaits reads TIMBRE unfiltered (its smoothed copy goes unused), and
@@ -52,6 +53,7 @@ class StringMachineEngine {
         const i32 offset = absolute(c.timbre - kOne30);
         amount_ = offset >= kOne30 ? kOne31 : offset * 2;     // |timbre - 0.5| * 2
         depth_ = 751619264 + mul(c.timbre, 1395864320);        // 0.35 + 0.65 timbre
+        shift_ = c.rate_shift;
     }
 
     // Both outputs mix both channels; an unheard one only skips its chorus.
@@ -68,18 +70,24 @@ class StringMachineEngine {
         }
 
         // The filters: 2.2 f0 (Plaits' f0, 0.998 times the note) up by the
-        // opening, the second 1.5 times higher; both held at 0.158.
-        const u32 root = f0 > 0x7fffffffu ? 0x7fffffffu : f0;
+        // opening, the second 1.5 times higher; both held at 0.158. At half the
+        // rate they step twice a sample at the full rate's coefficients, past
+        // the 0.158 a naive filter holds at its own rate.
+        const u32 real = f0 >> shift_, root = real > 0x7fffffffu ? 0x7fffffffu : real;
         const u64 base = wide(root, kCutoffRatio) >> 30;
         const u32 cutoff = transpose(base > kMaxFrequency ? kMaxFrequency : static_cast<u32>(base), opening_, chords::kSvfLimit);
         svf_[0].set(cutoff);
         svf_[1].set(cutoff >= chords::kSvfLimit - (cutoff >> 1) ? chords::kSvfLimit : cutoff + (cutoff >> 1));
         for (unsigned i = 0; i < kChunk; ++i) {
+            if (shift_) {
+                svf_[0].process(out[i]);
+                svf_[1].process(aux[i]);
+            }
             const i32 l = svf_[0].process(out[i]), r = svf_[1].process(aux[i]);
             out[i] = mul(l, kMain) + mul(r, kBleed);
             aux[i] = mul(r, kMain) + mul(l, kBleed);
         }
-        ensemble_.process(amount_, depth_, out, aux, want_out, want_aux);
+        ensemble_.process(amount_, depth_, shift_, out, aux, want_out, want_aux);
         for (unsigned i = 0; i < kChunk; ++i) {
             if (!want_out) out[i] = 0;
             if (!want_aux) aux[i] = 0;
@@ -101,5 +109,6 @@ class StringMachineEngine {
     i32 morph_;
     Transposition opening_;
     i32 amount_, depth_;
+    u32 shift_;  // Controls' rate_shift
 };
 }  // namespace weave

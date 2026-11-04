@@ -265,16 +265,22 @@ sensitive; those are classified narrowly, each with its own measure:
   drives while its controls rest,
   wavetable's eight-wave blend once its coordinates rest, modal's mode groups
   and the string once they have rung below -96 dB and -69 dB.
-- **Eco** renders va, wshp, fm, add, wtbl, chord, vcf, pd, terrain and chip,
-  whose sound follows the note with no times counted in samples, at 22.05 kHz:
-  the engine sees twice the note's frequency (fm's taming still the note's),
-  two chunks fill a block, and a 6-point Lagrange interpolator, three samples
-  late, doubles the rate (a 5 kHz tone's image 37 dB below it). That halves
-  the engine's work. Below 4 kHz the octave bands stay within about 1 dB; the
+- **Eco** renders va, wshp, fm, grain, add, wtbl, chord, vcf, pd, the three
+  6op banks, terrain, strmach and chip at 22.05 kHz: the models whose sound
+  follows the note, or that scale their own times by the rate. The engine
+  sees twice the note's frequency, two chunks fill a block, and a 6-point
+  Lagrange interpolator, three samples late, doubles the rate (a 5 kHz tone's
+  image 37 dB below it). That halves the engine's work. What still counts in
+  Hz or samples follows the rate: fm's taming and grain's carrier shape stay
+  on the note, grain's formants and 6op's fixed frequencies double, 6op's
+  envelopes and LFO step twice as far, strmach's ensemble sweeps twice as
+  fast over half the delay, and its filters step twice a sample. Below 4 kHz
+  the octave bands stay within about 1 dB (6op and grain within 0.5 dB); the
   highs above about 9 kHz are gone, and where an engine tames toward its own
   Nyquist (wshp's folder, add's top partials) it sounds darker. It applies
-  from the next note below 2.76 kHz, for add below 689 Hz. It is on by
-  default and in every preset; Eco off renders exactly as before.
+  from the next note below 2.76 kHz, for strmach below 1.38 kHz and add below
+  689 Hz. It is on by default and in every preset; Eco off renders exactly as
+  before.
 - Engine-specific choices, each checked by the comparison:
   - **add** gains below 16 bits are scaled up as a group, which keeps the
     spectrum's shape and settles at most 1.5 times faster. Levels ramp per
@@ -305,22 +311,23 @@ sensitive; those are classified narrowly, each with its own measure:
 Measured on an OP-XY with `sdk.py profile benchmark`: one voice of each model,
 note 60, controls at 50, Aux at 0. Stock's whole-voice timer includes the
 voice's filter and envelope, and 100% is its block budget of 580,352 cycles.
-Full rate was measured before Eco existed; Eco off renders the same samples,
-and its slightly longer render loop costs the other models 1-4% more:
+Full rate was measured before Eco existed; Eco off renders the same samples:
 
-| Model | Full rate | Eco | Model | Full rate | Eco |
-| --- | --- | --- | --- | --- | --- |
-| chord | 13.0% | 8.1% | 6op 1, 2, 3 | 7.6-7.8% | |
-| terrain | 10.0% | 6.6% | swarm | 7.2% | |
-| strmach | 9.4% | | dust | 6.6% | |
-| vcf | 8.7% | 5.8% | hihat | 6.4% | |
-| add | 8.3% | 5.6% | snare | 6.3% | |
-| pd | 6.2% | 4.6% | string | 6.2% | |
-| va | 4.6% | 3.9% | grain | 5.9% | |
-| wshp | 4.5% | 3.6% | modal | 5.5% | |
-| fm | 3.3% | 3.0% | kick | 5.5% | |
-| wtbl | 2.9% | 2.7% | noise | 5.2% | |
-| chip | 3.0% | 2.7% | speech | 3.8% | |
+| Model | Full rate | Eco | Model, without Eco | Full rate |
+| --- | --- | --- | --- | --- |
+| chord | 13.0% | 7.9% | swarm | 7.0% |
+| terrain | 10.0% | 6.3% | dust | 6.4% |
+| strmach | 9.3% | 6.3% | string | 6.2% |
+| vcf | 8.7% | 5.7% | snare | 6.1% |
+| add | 8.3% | 5.4% | hihat | 5.5% |
+| 6op 1, 2, 3 | 7.5-7.6% | 5.4-5.5% | kick | 5.5% |
+| pd | 6.2% | 4.5% | modal | 5.4% |
+| grain | 5.9% | 4.4% | noise | 5.0% |
+| va | 4.6% | 3.6% | speech | 3.5% |
+| wshp | 4.5% | 3.6% | | |
+| fm | 3.3% | 2.9% | | |
+| chip | 3.0% | 2.7% | | |
+| wtbl | 2.9% | 2.6% | | |
 
 The SDK recommends at most 3.5%; on the same run stock's Simple is 1.6%, fm2op
 at most 3.1%, Karplus at most 3.5% and Macro Osc at most 4.1%. fm's 3.3% holds

@@ -130,11 +130,13 @@ struct Limiter {
 };
 
 // Models whose sound follows the note alone, with no times or rates counted
-// in samples: at Eco they render at half the rate, 22.05 kHz.
+// in samples (or that scale theirs by Controls' rate_shift): at Eco they
+// render at half the rate, 22.05 kHz.
 inline bool halves(u32 model) {
     switch (model) {
-        case kVirtualAnalog: case kWaveshaping: case kFm: case kAdditive: case kWavetable: case kChord:
-        case kVirtualAnalogVcf: case kPhaseDistortion: case kWaveTerrain: case kChiptune:
+        case kVirtualAnalog: case kWaveshaping: case kFm: case kGrain: case kAdditive: case kWavetable: case kChord:
+        case kVirtualAnalogVcf: case kPhaseDistortion: case kSixOpA: case kSixOpB: case kSixOpC: case kWaveTerrain:
+        case kStringMachine: case kChiptune:
             return true;
         default:
             return false;
