@@ -8,6 +8,10 @@ namespace weave {
 // TIMBRE: the index. MORPH: feedback, on the modulator's frequency below the
 // middle and on its phase above. AUX: a sub-oscillator an octave down, phase
 // modulated by the carrier.
+// While AUX is not heard, there is no feedback and the sidebands stay far
+// below Nyquist, oversampling only filters the note: one sample each is
+// computed instead, at the same moment, through three taps with the same
+// roll-off. That takes about a quarter of the work and sounds the same.
 class FmEngine {
  public:
     void init() {
@@ -19,6 +23,8 @@ class FmEngine {
         amount_ = 0;
         feedback_ = 0;
         previous_ = 0;
+        direct_ = false;
+        direct_1_ = direct_2_ = 0;
         for (unsigned j = 0; j < kOversampling; ++j) carrier_history_[j] = sub_history_[j] = 0;
     }
 
@@ -46,6 +52,31 @@ class FmEngine {
         Ramp amount(amount_, amount_target_), feedback(feedback_, feedback_target_);
         // The low-passed carrier only feeds the feedback: it rests while there is none.
         const bool feeding = feedback_ != 0 || feedback_target_ != 0;
+        if (!want_aux && faint(feedback_) && faint(feedback_target_) &&
+            f0 + (wide(modulator, sideband_order()) >> 25) < kDirectBelow) {  // the modulator runs at 4x
+            if (!direct_) start_direct();
+            for (unsigned i = 0; i < kChunk; ++i) {
+                const u32 carrier_increment = static_cast<u32>(carrier_frequency.next());
+                const u32 half = static_cast<u32>(modulator_frequency.next());
+                const i32 index = amount.next();
+                modulator_phase_ += half * 8u;
+                carrier_phase_ += carrier_increment * 4u;
+                sub_phase_ += (carrier_increment >> 1) * 4u;
+                // Half a step on: the newest of the three taps, whose middle one
+                // falls where the downsampler's centre does, 3.5 steps back.
+                const i32 newest = carrier_at(carrier_phase_ + (carrier_increment >> 1), modulator_phase_ + half, index) >> 1;
+                out[i] = direct_1_ + mul((direct_2_ >> 1) + (newest >> 1) - direct_1_, kRollOff);
+                aux[i] = 0;
+                direct_2_ = direct_1_;
+                direct_1_ = newest;
+            }
+            carrier_frequency_ = static_cast<u32>(carrier_frequency.value);
+            modulator_frequency_ = static_cast<u32>(modulator_frequency.value);
+            amount_ = amount.value;
+            feedback_ = feedback_target_;
+            return;
+        }
+        if (direct_) end_direct();
         for (unsigned i = 0; i < kChunk; ++i) {
             const i32 index = amount.next(), fb = feedback.next();
             const i32 fb2 = mul(fb, fb);
@@ -90,12 +121,44 @@ class FmEngine {
  private:
     static const unsigned kOversampling = 4;
     static const i32 kFeedbackPole = 107374182;    // ONE_POLE coefficient 0.05, Q31
+    static const i32 kFaint = 1 << 20;             // feedback whose square, its strength, lies near -130 dB
+    static bool faint(i32 feedback) { return feedback > -kFaint && feedback < kFaint; }
+    static const u32 kDirectBelow = 1u << 30;      // the sidebands' reach without oversampling, 11 kHz
+    static const i32 kRollOff = 391056772;         // the three taps' fit to the downsampler up to 11 kHz, Q31
+
+    static i32 carrier_at(u32 carrier_phase, u32 modulator_phase, i32 index) {
+        return sine_pm(carrier_phase, mul(index, sine(modulator_phase)));
+    }
+    // 2 pi index + 3 in Q27: Carson's rule with a margin, in modulators above the note.
+    u32 sideband_order() const {
+        return static_cast<u32>((3 << 27) + mul(maximum(amount_, amount_target_), 1686629713));
+    }
+    // The three taps' two older inputs, where the oversampled path left off.
+    void start_direct() {
+        const u32 carrier = carrier_frequency_, half = modulator_frequency_;
+        direct_1_ = carrier_at(carrier_phase_ + (carrier >> 1), modulator_phase_ + half, amount_) >> 1;
+        direct_2_ = carrier_at(carrier_phase_ - carrier * 3u - (carrier >> 1), modulator_phase_ - half * 7u, amount_) >> 1;
+        direct_ = true;
+    }
+    // The downsampler's last four inputs, where the direct path left off.
+    void end_direct() {
+        const u32 carrier = carrier_frequency_, modulator = modulator_frequency_ * 2u;
+        for (unsigned j = 0; j < kOversampling; ++j) {
+            const u32 back = kOversampling - 1 - j;
+            const i32 carrier_out = carrier_at(carrier_phase_ - back * carrier, modulator_phase_ - back * modulator, amount_);
+            carrier_history_[j] = carrier_out >> 1;
+            sub_history_[j] = sine_pm(sub_phase_ - back * (carrier >> 1), mul(amount_, carrier_out) >> 2) >> 1;
+        }
+        direct_ = false;
+    }
 
     u32 carrier_phase_, modulator_phase_, sub_phase_;
     u32 carrier_frequency_, modulator_frequency_;  // the modulator's / 2
     i32 amount_, feedback_;
     i32 previous_;                                 // the carrier, low-passed, Q30
     i32 carrier_history_[4], sub_history_[4];      // the last sample's four oversampled values, Q29
+    bool direct_;                                  // the last chunk was not oversampled
+    i32 direct_1_, direct_2_;                      // its last two samples, before the three taps, Q29
     // Per block.
     Transposition modulator_;
     i32 amount_target_, feedback_target_;

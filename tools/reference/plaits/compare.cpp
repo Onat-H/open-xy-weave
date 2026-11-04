@@ -303,7 +303,9 @@ int main(int argc, char** argv) {
     bool verbose = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
-        if (a.compare(0, 7, "models=") == 0) {
+        if (a == "together") {
+            port_together = true;
+        } else if (a.compare(0, 7, "models=") == 0) {
             std::fill(chosen.begin(), chosen.end(), false);
             for (size_t at = 7; at < a.size();) {
                 chosen[std::atoi(a.c_str() + at) % kModels] = true;

@@ -3,7 +3,7 @@
 This repository holds Weave (`weave`), after Mutable Instruments Plaits. The
 machine is in `machines/weave`; `tools/` holds its table generator and the
 comparison with upstream Plaits (`tools/reference/build.py`), which must pass
-after every DSP change. `machines/weave/tables.h`, `tables.cpp` and
+after every DSP change, and `tools/cycles`, a bench machine for the Blackfin. `machines/weave/tables.h`, `tables.cpp` and
 `panel.svg.fragment` are generated: edit `tools/tables.py`, the engines'
 `tools/tables_<group>.py` or `tools/panel.py`, not their output. All 24 of
 Plaits' models are in `core.h`, their calls in `core.cpp`; each engine says in its header comment what it

@@ -19,5 +19,6 @@ void upstream_render(int model, double frequency, const float controls[3], int s
 void upstream_oscillator(int kind, double master, double frequency, float pw, float waveshape, int samples, float* out);
 void port_oscillator(int kind, unsigned master, unsigned frequency, float pw, float waveshape, int samples, float* out);
 void port_render(int model, unsigned frequency, const float controls[3], int samples, float* out, float* aux);
+extern bool port_together;  // both outputs in one render, instead of each alone
 // Whether the port has the model yet (core.h's ported()).
 bool port_ported(int model);

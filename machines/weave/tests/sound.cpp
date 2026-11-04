@@ -241,6 +241,26 @@ void behaviour() {
 
     const Run out = run(0.0, 0.5, 0.7, 0.6, 0.0, 220.0), aux = run(0.0, 0.5, 0.7, 0.6, 1.0, 220.0);
     check(std::fabs(out.rms - aux.rms) > 0.001, "Aux does not change the sound");
+
+    // Chord skips the voices off the root while only AUX is heard: a note's
+    // AUX, its controls settled, stays exactly the same.
+    static weave::Engines alone, together;
+    weave::engine_init(alone, weave::kChord);
+    weave::engine_init(together, weave::kChord);
+    weave::Controls controls = {q31(0.75), q31(0.5), q31(0.5), weave::kTriggerRisingEdge | weave::kTriggerHigh, weave::kAccent};
+    bool exact = true;
+    for (unsigned block = 0; block < 100; ++block) {
+        weave::engine_prepare(alone, weave::kChord, controls, increment(220.0));
+        weave::engine_prepare(together, weave::kChord, controls, increment(220.0));
+        for (unsigned chunk = 0; chunk < weave::kChunks; ++chunk) {
+            opxy::i32 out[weave::kChunk], aux[weave::kChunk], full[weave::kChunk];
+            weave::engine_render(alone, weave::kChord, chunk, increment(220.0), out, aux, false, true);
+            weave::engine_render(together, weave::kChord, chunk, increment(220.0), out, full, true, true);
+            for (unsigned i = 0; i < weave::kChunk; ++i) exact = exact && aux[i] == full[i];
+        }
+        controls.trigger = weave::kTriggerHigh;
+    }
+    check(exact, "chord's AUX changes when rendered alone");
 }
 }
 

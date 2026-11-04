@@ -9,7 +9,9 @@ namespace weave {
 // AUX: harmonics 1, 2, 3, 4, 6, 8, 10 and 12, an organ's drawbars. TIMBRE
 // moves the spectrum's peak, MORPH narrows it, HARMONICS ripples it with
 // bumps. Each chunk filters every amplitude toward its gain and normalizes
-// the set, as Plaits does once per render.
+// the set, as Plaits does once per render. An output that is not heard is
+// neither updated nor summed, and partials above the highest one that
+// reaches -90 dB are left out.
 class AdditiveEngine {
  public:
     void init() {
@@ -18,10 +20,17 @@ class AdditiveEngine {
         for (unsigned k = 0; k < kPartials; ++k) amplitude_[k] = level_[k] = drive_[k] = 0;
         settled_ = false;
         settled_frequency_ = 0;
+        settled_wanted_ = 0;
         top_[0] = top_[1] = top_[2] = 0;
+        harmonics_ = -1;  // controls are never negative: the first block computes the drives
     }
 
     void prepare(const Controls& c, u32) {
+        // The drives depend on these controls alone.
+        if (c.harmonics == harmonics_ && c.timbre == timbre_ && c.morph == morph_) return;
+        harmonics_ = c.harmonics;
+        timbre_ = c.timbre;
+        morph_ = c.morph;
         const i32 raw_slope = mul(kOne31 - mul(c.harmonics, 1288490189), c.morph);  // (1 - 0.6 harmonics) morph
         const i32 cube = mul(mul(raw_slope, raw_slope), raw_slope);
         const i32 slope = 5368709 + mul(cube, 1068373115);  // 0.01 + 1.99 raw_slope^3, Q29
@@ -35,50 +44,63 @@ class AdditiveEngine {
 
     void render(unsigned, u32 f0, i32* out, i32* aux, bool want_out, bool want_aux) {
         const u32 frequency = f0 > 0x7fffffffu ? 0x7fffffffu : f0;  // HarmonicOscillator's 0.5
-        i32 step[kPartials];
-        bool moving = false;
+        const u32 wanted = (want_out ? 1u : 0u) | (want_aux ? 2u : 0u);
+        const unsigned first = want_out ? 0 : 24, last = want_aux ? kPartials : 24;
+        i32 moved[kPartials], step[kPartials];
+        const i32* levels = level_;
+        bool ramping = false;
         // Once the filter and the normalization reach their fixed point, at a
         // steady pitch, every chunk repeats the last: nothing to update.
-        if (!settled_ || frequency != settled_frequency_) {
-            const bool main = update(amplitude_, drive_, 24);
-            const bool organ = update(amplitude_ + 24, drive_ + 24, 12);
+        if (!settled_ || frequency != settled_frequency_ || wanted != settled_wanted_) {
+            const bool main = want_out && update(amplitude_, drive_, 24);
+            const bool organ = want_aux && update(amplitude_ + 24, drive_ + 24, 12);
             // Each partial's level: its amplitude, faded out toward Nyquist,
-            // Q26. Plaits ramps the levels across the chunk; they rest once
-            // the amplitudes settle.
+            // Q26. Plaits ramps the levels across the chunk. Here only a large
+            // change does, a new note's or a jump of a control's: a small one
+            // holds the ramp's middle for the chunk, 16 times fewer updates.
+            bool moving = false;
+            i32 largest = 0;
             u32 fk = 0;
-            for (unsigned k = 0; k < kPartials; ++k) {
-                if (k == 24) fk = 0;  // AUX counts its harmonics from 1 again
-                fk = fk >= kHalfCycle ? kHalfCycle : fk + frequency;
-                const i32 fade = fk >= kHalfCycle ? 0 : kOne31 - static_cast<i32>(fk);  // 1 - 2 f k
-                const i32 target = mul(amplitude_[k], fade) >> 2;
-                step[k] = (target - level_[k]) / static_cast<i32>(kChunk);
-                moving = moving || step[k] != 0;
+            for (unsigned b = want_out ? 0 : 2; b < (want_aux ? 3u : 2u); ++b) {
+                if (b == 2) fk = 0;  // AUX counts its harmonics from 1 again
+                top_[b] = 0;
+                for (unsigned p = 0; p < 12; ++p) {
+                    const unsigned k = 12 * b + p;
+                    fk = fk >= kHalfCycle ? kHalfCycle : fk + frequency;
+                    const i32 fade = fk >= kHalfCycle ? 0 : kOne31 - static_cast<i32>(fk);  // 1 - 2 f k
+                    const i32 target = mul(amplitude_[k], fade) >> 2;
+                    const i32 change = target - level_[k];
+                    moved[k] = level_[k];
+                    step[k] = change / static_cast<i32>(kChunk);
+                    moving = moving || change != 0;
+                    largest = maximum(largest, absolute(change));
+                    if (maximum(level_[k], target) >= kAudible) top_[b] = p + 1;
+                    level_[k] = target;
+                }
             }
+            ramping = largest >= kLargeChange;
+            if (!ramping)
+                for (unsigned k = first; k < last; ++k) moved[k] += step[k] * (kChunk / 2);
+            levels = moved;
             settled_ = !main && !organ && !moving;
             settled_frequency_ = frequency;
-            // Partials above the highest sounding one add nothing: each batch
-            // sums from there down.
-            for (unsigned b = 0; b < 3; ++b) {
-                top_[b] = 0;
-                for (unsigned k = 0; k < 12; ++k)
-                    if (level_[12 * b + k] != 0 || step[12 * b + k] != 0) top_[b] = k + 1;
-            }
+            settled_wanted_ = wanted;
         }
         Ramp fm(static_cast<i32>(frequency_), static_cast<i32>(frequency));
         for (unsigned i = 0; i < kChunk; ++i) {
             phase_ += static_cast<u32>(fm.next());
-            if (moving)
-                for (unsigned k = 0; k < kPartials; ++k) level_[k] += step[k];
+            if (ramping)
+                for (unsigned k = first; k < last; ++k) moved[k] += step[k];
             const i32 x = sine(phase_) * 2;  // sin, Q31: y_{k+1} = 2 x y_k - y_{k-1}
             // Harmonics 1 to 12 start from y_0 = 1 and y_1 = x (Chebyshev
             // polynomials of x); 13 to 24 restart from two sines of their own.
             i32 o = 0;
             if (want_out) {
-                o = chebyshev(level_, top_[0], x);
-                if (top_[1]) o += partials(level_ + 12, top_[1], x, sine(phase_ * 12u + (1u << 30)) * 2, sine(phase_ * 13u) * 2);
+                o = chebyshev(levels, top_[0], x);
+                if (top_[1]) o += partials(levels + 12, top_[1], x, sine(phase_ * 12u + (1u << 30)) * 2, sine(phase_ * 13u) * 2);
             }
             out[i] = o;
-            aux[i] = want_aux ? chebyshev(level_ + 24, top_[2], x) : 0;
+            aux[i] = want_aux ? chebyshev(levels + 24, top_[2], x) : 0;
         }
         frequency_ = static_cast<u32>(fm.value);
     }
@@ -86,6 +108,8 @@ class AdditiveEngine {
  private:
     static const unsigned kPartials = 36;  // 24 on OUT, 12 slots on AUX (four always silent)
     static const i32 kPole = 2147484;      // ONE_POLE coefficient 0.001, Q31
+    static const i32 kAudible = 2048;      // a partial's level at -90 dB, Q26
+    static const i32 kLargeChange = 65536;  // a level's change in a chunk at -60 dB, Q26
 
     // Plaits' UpdateAmplitudes up to its one-pole: each partial's gain times
     // the filter's 0.001, Q28. The spectrum peaks at a centre TIMBRE moves
@@ -193,8 +217,10 @@ class AdditiveEngine {
     i32 level_[kPartials];      // the oscillators' interpolated levels, Q26
     bool settled_;              // the last update changed nothing, at settled_frequency_
     u32 settled_frequency_;
+    u32 settled_wanted_;        // the outputs it settled for
     u32 top_[3];                // per batch of 12, how many partials up to the highest sounding
     // Per block.
     i32 drive_[kPartials];
+    i32 harmonics_, timbre_, morph_;  // the controls the drives were computed for
 };
 }  // namespace weave

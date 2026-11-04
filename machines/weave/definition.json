@@ -523,7 +523,7 @@
   "resources": {
     "voiceBytes": 16728,
     "voiceAlignment": 4,
-    "voiceCapacity": 128,
+    "voiceCapacity": 8,
     "sharedBytes": 28,
     "outputPeakQ31": 488570880,
     "display": {

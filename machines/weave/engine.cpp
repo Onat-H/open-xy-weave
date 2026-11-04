@@ -66,14 +66,23 @@ inline void render(Voice& voice, Shared& shared, u32, opxy::Output output,
     engine_prepare(voice.engine, model, controls, pitch[0]);
 
     const bool want_out = aux_mix < kOne31, want_aux = aux_mix > 0;
+    const i32 out_gain = kOutGain[model], aux_gain = kAuxGain[model];
     for (unsigned chunk = 0; chunk < kChunks; ++chunk) {
         i32 out[kChunk], aux[kChunk];
         engine_render(voice.engine, model, chunk, pitch[chunk * kChunk], out, aux, want_out, want_aux);
-        for (unsigned i = 0; i < kChunk; ++i) {
-            // Each output post-processed as Plaits does, then OUT crossfades to AUX.
-            const i32 o = post(voice.limiter[0], out[i], kOutGain[model]);
-            const i32 a = post(voice.limiter[1], aux[i], kAuxGain[model]);
-            output[chunk * kChunk + i] = mul((o + mul(a - o, aux_mix)) * 2, kOutputLevel);
+        // Each output post-processed as Plaits does, then OUT crossfades to AUX;
+        // at either end of Aux the other output is not rendered or post-processed.
+        i32* const to = output + chunk * kChunk;
+        if (!want_aux) {
+            for (unsigned i = 0; i < kChunk; ++i) to[i] = mul(post(voice.limiter[0], out[i], out_gain) * 2, kOutputLevel);
+        } else if (!want_out) {
+            for (unsigned i = 0; i < kChunk; ++i) to[i] = mul(post(voice.limiter[1], aux[i], aux_gain) * 2, kOutputLevel);
+        } else {
+            for (unsigned i = 0; i < kChunk; ++i) {
+                const i32 o = post(voice.limiter[0], out[i], out_gain);
+                const i32 a = post(voice.limiter[1], aux[i], aux_gain);
+                to[i] = mul((o + mul(a - o, aux_mix)) * 2, kOutputLevel);
+            }
         }
     }
     if (arpeggio) voice.engine.chiptune.hand_back(shared.arpeggiator, shared.random);

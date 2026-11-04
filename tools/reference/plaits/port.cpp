@@ -13,7 +13,12 @@ weave::i32 q31(float x) {
 }
 }
 
-void port_render(int model, unsigned frequency, const float controls[3], int samples, float* out, float* aux) {
+bool port_together = false;
+
+namespace {
+// out or aux null: that output is not stored.
+void render_outputs(int model, unsigned frequency, const float controls[3], int samples, float* out, float* aux,
+                    bool want_out, bool want_aux) {
     weave::Controls c = {q31(controls[0]), q31(controls[1]), q31(controls[2]), 0, weave::kAccent};
     const weave::u32 m = static_cast<weave::u32>(model);
     weave::engine_init(engine, m, false);  // from 0, as upstream's fresh engines
@@ -22,12 +27,28 @@ void port_render(int model, unsigned frequency, const float controls[3], int sam
         c.trigger = block == 0 ? weave::kTriggerRisingEdge | weave::kTriggerHigh : weave::kTriggerHigh;
         weave::engine_prepare(engine, m, c, frequency);
         for (unsigned chunk = 0; chunk < weave::kChunks; ++chunk) {
-            weave::engine_render(engine, m, chunk, frequency, o, a, true, true);
+            weave::engine_render(engine, m, chunk, frequency, o, a, want_out, want_aux);
             for (int i = 0; i < kChunk; ++i) {
-                out[block + chunk * kChunk + i] = o[i] / 536870912.0f;
-                aux[block + chunk * kChunk + i] = a[i] / 536870912.0f;
+                if (out) out[block + chunk * kChunk + i] = o[i] / 536870912.0f;
+                if (aux) aux[block + chunk * kChunk + i] = a[i] / 536870912.0f;
             }
         }
+    }
+}
+}
+
+// Each output alone, as a voice renders it with Aux at 0 or 100; or, with
+// compare's "together", both at once, as Aux between them does.
+void port_render(int model, unsigned frequency, const float controls[3], int samples, float* out, float* aux) {
+    if (port_together) {
+        render_outputs(model, frequency, controls, samples, out, aux, true, true);
+    } else {
+        render_outputs(model, frequency, controls, samples, out, nullptr, true, false);
+        // Chord's AUX skips the voices off the root, and this comparison's start
+        // from 0 rotates the voices through the chord, leaving each at another
+        // phase. A voice's start is settled, where AUX alone is exact (sound.cpp).
+        const bool with_out = model == weave::kChord;
+        render_outputs(model, frequency, controls, samples, nullptr, aux, with_out, true);
     }
 }
 

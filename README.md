@@ -100,8 +100,11 @@ the pull arcs, the frame per model, the warp and which output is heard.
 `tools/panel.py` or `tools/tables.py`, then run them (`--check` verifies).
 `tools/tables.py` holds the tables several engines share; each
 `tools/tables_<group>.py` adds those of its engines (chords, speech, noise,
-physical, drums, vcfpd, six_op, terrain_chip). `tools/reference/timing.cpp`
-times one voice block per model on the host (see its header).
+physical, drums, vcfpd, six_op, terrain_chip).
+
+`tools/cycles` is a bench machine, not an instrument: built alone, installed and
+run through `sdk.py profile benchmark`, each of its Kernels reads what one kind
+of operation costs on the Blackfin (its `engine.cpp` says how to read them).
 
 `compile` builds and links the OP-XY module, without firmware or a device. It
 links no libgcc helpers (the SDK's macOS toolchain has none): Weave counts
@@ -125,7 +128,9 @@ python tools/panel.py --check           # machines/weave/panel.svg.fragment matc
 and renders both over 4 notes (55 Hz to 3.5 kHz) and every Harmonic, Timbre
 and Morph at 0, 0.25, 0.5, 0.75 and 1, sample by sample after the parameter
 ramps settle; struck models (string, modal, the drums) from their first
-sample too. `build.py models=13,14` compares only those models. The
+sample too. `build.py models=13,14` compares only those models. Each output
+is rendered alone, as a voice does with Aux at 0 or 100; `build.py together`
+renders both at once, as Aux between them does. The
 reference build changes three things, so both play the same frequencies: an
 exact `SemitonesToRatio` in place of Plaits' steps of 1/256 semitone, a
 44.1 kHz sample rate in place of 47,872 Hz, since Plaits' absolute pitches
@@ -255,16 +260,22 @@ sensitive; those are classified narrowly, each with its own measure:
   integers, so its edges land on Plaits' samples.
 - Work that does not change the sound is skipped: fm's feedback terms without
   feedback, an unheard output where the other does not need it (its random
-  draws jumped ahead), additive's update once its amplitudes settle,
+  draws jumped ahead), additive's update once its amplitudes settle and its
+  drives while its controls rest,
   wavetable's eight-wave blend once its coordinates rest, modal's mode groups
   and the string once they have rung below -96 dB and -69 dB.
 - Engine-specific choices, each checked by the comparison:
   - **add** gains below 16 bits are scaled up as a group, which keeps the
-    spectrum's shape and settles at most 1.5 times faster.
+    spectrum's shape and settles at most 1.5 times faster. Levels ramp per
+    sample only for a change above -60 dB in a chunk; a smaller one holds the
+    ramp's middle. Partials above the highest that reaches -90 dB are left out.
   - **wshp:** Plaits' waveshaper wraps a slope overshooting 1.0 to its table's
     start, a full-scale click; Weave holds the table's end.
   - **fm** keeps Plaits' 4x oversampling and its 8-tap downsampler, computed
-    through the taps' symmetry.
+    through the taps' symmetry. While AUX is off, feedback is below about -130
+    dB and the sidebands (Carson's rule with a margin) reach below 11 kHz, it
+    computes one sample per output instead, at the downsampler's centre, through
+    three taps fitted to its roll-off. The two paths hand over without a step.
   - **6op** precomputes its patches' constants into flash. It renders 32
     samples every other chunk as Plaits does, so the note sounds from its
     48th sample.
@@ -280,38 +291,41 @@ sensitive; those are classified narrowly, each with its own measure:
 
 ## CPU
 
-`sdk.py test` estimates about 43,500 Blackfin instructions per voice block at
-its heaviest single setting, Model on additive (aim: 15,000; above 24,000 a
-voice may drop audio). It sweeps each control from the defaults; with Aux at
-0 or 100 only the heard output is computed. Host time per block at the
-defaults and note 60, Aux 0 / 100 (`tools/reference/timing.cpp`; fm, about
-2.6 us, is about 18,000 in the estimate):
+Measured on an OP-XY with `sdk.py profile benchmark`: one voice of each model,
+note 60, controls at 50, Aux at 0. Stock's whole-voice timer includes the
+voice's filter and envelope, and 100% is its block budget of 580,352 cycles:
 
-| Model | us | Model | us | Model | us |
+| Model | Load | Model | Load | Model | Load |
 | --- | --- | --- | --- | --- | --- |
-| va | 1.3 / 1.1 | swarm | 2.6 / 3.4 | vcf | 4.1 / 2.7 |
-| wshp | 1.3 / 1.8 | noise | 2.9 / 3.1 | pd | 1.6 / 1.2 |
-| fm | 2.6 / 4.4 | dust | 3.2 / 1.4 | 6op 1-3 | 2.5 / 2.5 |
-| grain | 2.2 / 3.4 | string | 1.0 / 1.0 | terrain | 4.9 / 5.1 |
-| add | 4.8 / 3.2 | modal | 2.1 / 2.1 | strmach | 3.3 / 3.4 |
-| wtbl | 1.2 / 1.2 | kick | 4.1 / 3.7 | chip | 0.6 / 0.9 |
-| chord | 4.3 / 1.9 | snare | 4.7 / 4.2 | | |
-| speech | 1.3 / 1.3 | hihat | 3.1 / 4.1 | | |
+| chord | 13.0% | 6op 3 | 7.6% | modal | 5.4% |
+| terrain | 10.0% | 6op 2 | 7.5% | kick | 5.4% |
+| strmach | 9.3% | 6op 1 | 7.5% | noise | 5.1% |
+| vcf | 8.7% | swarm | 7.1% | va | 4.6% |
+| add | 8.3% | dust | 6.5% | wshp | 4.5% |
+| string | 6.3% | hihat | 6.2% | speech | 3.6% |
+| snare | 6.2% | pd | 6.2% | fm | 3.3% |
+| grain | 5.9% | chip | 3.0% | wtbl | 2.9% |
 
-Struck models cost most at their strike (modal about 6.5 us in its first
-blocks), and settings beyond the defaults more (fm with feedback, dust at
-full density, vcf with a moving pitch). Every model's cost is multiplies:
-the SDK's portable Q31 multiply takes several host instructions and one on
-the Blackfin, so the host overstates these engines, but how far, only the
-[hardware profiling](https://github.com/etcetc000/open-xy/blob/staging/docs/profiling.md)
-readout can say; it is still pending.
+The SDK recommends at most 3.5%; on the same run stock's Simple is 1.6%, fm2op
+at most 3.1%, Karplus at most 3.5% and Macro Osc at most 4.1%. Most of Weave is
+above that, and a few voices beside a playing track overload the device. fm's
+3.3% holds only without oversampling (see Port fidelity); oversampled, as with
+feedback, it was 8.3%. Aux between 0 and 100 renders both outputs: va goes from
+4.6% to about 7.9%. The run moves each control from these defaults on va alone,
+so other models' other settings are not measured, nor is polyphony.
 
-Memory: a voice is 16.7 KB, the largest engine's (dust's diffuser buffer,
-as in Plaits), so 28 pooled voices take about 470 KB of the 2032 KB that all
-installed machines share. The compiled module holds 717 KiB of it: 233 KiB
-of code and tables, 484 KiB of state. The audio callback's deepest path takes
-about 1.6 KB of stack (dust's render below the engine call); the compile
-report's 472 bytes leaves out the engines the call reaches through a
+`sdk.py test`'s host estimate, about 42,000 instructions, understates the
+device: fm's estimate was about 18,000 where the device measured 48,000 cycles.
+`tools/reference/timing.cpp` times one voice block per model on the host. Use it
+only to compare one engine before and after a change, and check on the device.
+
+Memory: a voice is 16.7 KB, the largest engine's (dust's diffuser buffer, as in
+Plaits). A voice capacity of 8 keeps one track's notes in their own voices, and a
+further note takes the oldest with stock's fade: the pool of 9 takes about 150 KB
+of the 2032 KB that all installed machines share. The compiled module holds
+410 KiB of it: 236 KiB of code and tables, 174 KiB of state. The audio callback's
+deepest path takes about 1.9 KB of stack (dust's render below the engine call);
+the compile report's 472 bytes leaves out the engines the call reaches through a
 register.
 
 ## Hardware and publication

@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "id": "cycles",
+  "name": "Cycles",
+  "parameters": [
+    {
+      "id": "kernel",
+      "label": "Kernel",
+      "default": 0,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "base",
+          "add",
+          "mul",
+          "index",
+          "table",
+          "stack",
+          "voice",
+          "big",
+          "write",
+          "member",
+          "local",
+          "sine",
+          "poly",
+          "call",
+          "divide",
+          "wide",
+          "sum voice",
+          "sum stack",
+          "loop",
+          "code 256",
+          "code 2048",
+          "lfsr",
+          "even",
+          "rare"
+        ]
+      },
+      "display": "enum"
+    },
+    {
+      "id": "unused_a",
+      "label": "Unused",
+      "default": 0,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "off",
+          "on"
+        ]
+      },
+      "display": "enum"
+    },
+    {
+      "id": "unused_b",
+      "label": "Unused",
+      "default": 0,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "off",
+          "on"
+        ]
+      },
+      "display": "enum"
+    },
+    {
+      "id": "unused_c",
+      "label": "Unused",
+      "default": 0,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "off",
+          "on"
+        ]
+      },
+      "display": "enum"
+    }
+  ],
+  "presets": {},
+  "resources": {
+    "voiceBytes": 66664,
+    "voiceAlignment": 4,
+    "voiceCapacity": 1,
+    "sharedBytes": 0,
+    "outputPeakQ31": 1073741824,
+    "display": {
+      "stateBytes": 4,
+      "stateAlignment": 4,
+      "paths": 2,
+      "points": 64,
+      "nodes": 2,
+      "texts": 0,
+      "palette": 16
+    }
+  }
+}
