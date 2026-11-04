@@ -6,6 +6,7 @@
 
 namespace {
 weave::Engines engine;
+weave::LargeEngines large;
 
 weave::i32 q31(float x) {
     const double v = x * 2147483648.0;
@@ -21,6 +22,7 @@ void render_outputs(int model, unsigned frequency, const float controls[3], int 
                     bool want_out, bool want_aux) {
     weave::Controls c = {q31(controls[0]), q31(controls[1]), q31(controls[2]), 0, weave::kAccent};
     const weave::u32 m = static_cast<weave::u32>(model);
+    engine.large = &large;
     weave::engine_init(engine, m, false);  // from 0, as upstream's fresh engines
     weave::i32 o[kChunk], a[kChunk];
     for (int block = 0; block + kBlock <= samples; block += kBlock) {

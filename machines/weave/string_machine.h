@@ -38,6 +38,8 @@ class StringMachineEngine {
         amount_ = 0;
         depth_ = 0;
         shift_ = 0;
+        registered_ = -1;  // MORPH is never negative
+        revision_ = 0;
     }
 
     // Plaits reads TIMBRE unfiltered (its smoothed copy goes unused), and
@@ -59,14 +61,17 @@ class StringMachineEngine {
     // Both outputs mix both channels; an unheard one only skips its chorus.
     void render(unsigned, u32 f0, i32* out, i32* aux, bool want_out, bool want_aux) {
         morph_lp_ += mul(morph_ - morph_lp_, chords::kOnePole);
-        i32 registration[chords::kFootages];
-        chords::registration(kStringMachineRegistrations, mul(morph_lp_, 1342043008), registration);  // * 9.999 / 16, Q27
+        if (morph_lp_ != registered_) {
+            chords::registration(kStringMachineRegistrations, mul(morph_lp_, 1342043008), registration_);  // * 9.999 / 16, Q27
+            registered_ = morph_lp_;
+            ++revision_;
+        }
 
         for (unsigned i = 0; i < kChunk; ++i) out[i] = aux[i] = 0;
         const u32* ratios = bank_.ratios();
         for (unsigned n = 0; n < chords::kNotes; ++n) {
             const u32 f = chords::note_frequency(f0, ratios[n], 2);
-            divide_down_[n].render(f, registration, chords::divide_down_gain(f) >> 2, n & 1 ? aux : out);  // 0.25 gain
+            divide_down_[n].render(f, registration_, revision_, chords::divide_down_gain(f) >> 2, n & 1 ? aux : out);  // 0.25 gain
         }
 
         // The filters: 2.2 f0 (Plaits' f0, 0.998 times the note) up by the
@@ -78,20 +83,26 @@ class StringMachineEngine {
         const u32 cutoff = transpose(base > kMaxFrequency ? kMaxFrequency : static_cast<u32>(base), opening_, chords::kSvfLimit);
         svf_[0].set(cutoff);
         svf_[1].set(cutoff >= chords::kSvfLimit - (cutoff >> 1) ? chords::kSvfLimit : cutoff + (cutoff >> 1));
-        for (unsigned i = 0; i < kChunk; ++i) {
-            if (shift_) {
+        if (shift_) {
+            for (unsigned i = 0; i < kChunk; ++i) {
                 svf_[0].process(out[i]);
                 svf_[1].process(aux[i]);
+                const i32 l = svf_[0].process(out[i]), r = svf_[1].process(aux[i]);
+                out[i] = mul(l, kMain) + mul(r, kBleed);
+                aux[i] = mul(r, kMain) + mul(l, kBleed);
             }
-            const i32 l = svf_[0].process(out[i]), r = svf_[1].process(aux[i]);
-            out[i] = mul(l, kMain) + mul(r, kBleed);
-            aux[i] = mul(r, kMain) + mul(l, kBleed);
+        } else {
+            for (unsigned i = 0; i < kChunk; ++i) {
+                const i32 l = svf_[0].process(out[i]), r = svf_[1].process(aux[i]);
+                out[i] = mul(l, kMain) + mul(r, kBleed);
+                aux[i] = mul(r, kMain) + mul(l, kBleed);
+            }
         }
         ensemble_.process(amount_, depth_, shift_, out, aux, want_out, want_aux);
-        for (unsigned i = 0; i < kChunk; ++i) {
-            if (!want_out) out[i] = 0;
-            if (!want_aux) aux[i] = 0;
-        }
+        if (!want_out)
+            for (unsigned i = 0; i < kChunk; ++i) out[i] = 0;
+        if (!want_aux)
+            for (unsigned i = 0; i < kChunk; ++i) aux[i] = 0;
     }
 
  private:
@@ -105,6 +116,10 @@ class StringMachineEngine {
     chords::Svf svf_[2];
     i32 morph_lp_;  // Plaits' ONE_POLE per render, Q31
     bool settle_;
+    // The registration, the smoothed MORPH it holds for, and its changes.
+    i32 registration_[chords::kFootages];
+    i32 registered_;
+    u32 revision_;
     // Per block.
     i32 morph_;
     Transposition opening_;

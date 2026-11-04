@@ -43,14 +43,15 @@ opxy::i16 q13(i32 q29) {
 }
 
 // The engine the screen renders with: one for every display, as the screen
-// draws one track at a time. Static, as the largest engine (the string's
-// delay lines) would not belong on the GUI's stack; zero-initialized, it
-// needs no constructor.
+// draws one track at a time. Static, as the large engines' delay lines would
+// not belong on the GUI's stack; zero-initialized, it needs no constructor.
 Engines display_engine;
+LargeEngines display_large;
 
 // One settling block, then two cycles at every other sample.
 void render_waves(DisplayState& state, u32 model, const Controls& controls) {
     Engines& engine = display_engine;
+    engine.large = &display_large;
     engine_init(engine, model);
     i32 out[kChunk], aux[kChunk];
     u32 n = 0;

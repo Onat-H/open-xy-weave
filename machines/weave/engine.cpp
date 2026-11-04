@@ -57,7 +57,27 @@ inline u32 eco_below(u32 model) {
     return model == kAdditive ? 1u << 26 : model == kStringMachine ? 1u << 27 : 1u << 28;
 }
 
-inline void restart(Voice& voice) {
+// A voice's large engine goes back to the pool, if it has one.
+inline void give_back(Voice& voice, Shared& shared) {
+    if (!voice.engine.large) return;
+    shared.lent &= ~(1u << static_cast<u32>(voice.engine.large - shared.large));
+    voice.engine.large = nullptr;
+}
+
+// The first free large engine. There are as many as voices, so one is free.
+inline LargeEngines* borrow(Shared& shared) {
+    unsigned k = 0;
+    while (k + 1 < kLargeEngines && (shared.lent >> k) & 1u) ++k;
+    shared.lent |= 1u << k;
+    return &shared.large[k];
+}
+
+inline void restart(Voice& voice, Shared& shared) {
+    if (!large_model(voice.model)) {
+        give_back(voice, shared);
+    } else if (!voice.engine.large) {
+        voice.engine.large = borrow(shared);
+    }
     engine_init(voice.engine, voice.model);
     voice.limiter[0].init();
     voice.limiter[1].init();
@@ -101,16 +121,15 @@ inline void initialize(Voice& voice, Shared& shared, u32) {
         shared.random.init();
         shared.primed = true;
     }
-    voice.model = kVirtualAnalog;
+    voice.model = kModels;  // no engine yet: the first render starts its model's
     voice.fresh = true;
     voice.eco = false;
-    restart(voice);
 }
-inline void start(Voice& voice, Shared&, u32) {
+inline void start(Voice& voice, Shared& shared, u32) {
     voice.fresh = true;
-    restart(voice);
+    if (voice.model < kModels) restart(voice, shared);
 }
-inline void destroy(Voice&, Shared&, u32) {}
+inline void destroy(Voice& voice, Shared& shared, u32) { give_back(voice, shared); }
 
 inline void render(Voice& voice, Shared& shared, u32, opxy::Output output,
                    opxy::Parameters parameters, opxy::Pitch pitch) {
@@ -120,7 +139,7 @@ inline void render(Voice& voice, Shared& shared, u32, opxy::Output output,
     if (model != voice.model) {
         voice.model = model;
         voice.eco = eco;
-        restart(voice);
+        restart(voice, shared);
     }
     if (voice.fresh) voice.eco = eco;
     const Controls controls = {unipolar(parameters[1]), unipolar(parameters[2]), unipolar(parameters[3]),

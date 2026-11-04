@@ -72,8 +72,11 @@ class ChordBank {
         unsigned mask = 0;
         for (unsigned i = 0; i < kNotes; ++i) {
             const unsigned exponent = (kNotes - 1 + integral - i) / kNotes;
-            const unsigned target = (i + kVoices - rotations) % kVoices;
-            const unsigned previous = (target + kVoices - 1) % kVoices;
+            // (i + kVoices - rotations) % kVoices and the voice before it,
+            // without a division: the sum lies within 1..2 kVoices - 2.
+            unsigned target = i + kVoices - rotations;
+            if (target >= kVoices) target -= kVoices;
+            const unsigned previous = target ? target - 1 : kVoices - 1;
             if (i == rotated) {
                 note[target] = note[previous] = i;
                 octave[target] = exponent;

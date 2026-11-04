@@ -38,32 +38,42 @@ inline u32 model_from(i32 q31) {
     return model < kModels ? model : kModels - 1;
 }
 
+// The engines with long delay lines, kept apart from the others: the SDK clears
+// a voice's whole storage at every note start, which at their size would cost
+// every note, in every model, several percent of a block.
+union LargeEngines {
+    ParticleEngine particle;
+    StringEngine string;
+    StringMachineEngine string_machine;
+};
+inline bool large_model(u32 model) { return model == kParticle || model == kString || model == kStringMachine; }
+
 // Every model's engine; only the selected one runs. The voice, the display
 // and the comparison with upstream all drive it through these calls. The
 // three 6-op models share one engine, each with its own patch bank.
-union Engines {
-    VirtualAnalogEngine virtual_analog;
-    WaveshapingEngine waveshaping;
-    FmEngine fm;
-    GrainEngine grain;
-    AdditiveEngine additive;
-    WavetableEngine wavetable;
-    ChordEngine chord;
-    SpeechEngine speech;
-    SwarmEngine swarm;
-    NoiseEngine noise;
-    ParticleEngine particle;
-    StringEngine string;
-    ModalEngine modal;
-    BassDrumEngine bass_drum;
-    SnareDrumEngine snare_drum;
-    HiHatEngine hi_hat;
-    VirtualAnalogVcfEngine va_vcf;
-    PhaseDistortionEngine phase_distortion;
-    SixOpEngine six_op;
-    WaveTerrainEngine wave_terrain;
-    StringMachineEngine string_machine;
-    ChiptuneEngine chiptune;
+struct Engines {
+    LargeEngines* large;  // the caller's, for the models large_model() names
+    union {
+        VirtualAnalogEngine virtual_analog;
+        WaveshapingEngine waveshaping;
+        FmEngine fm;
+        GrainEngine grain;
+        AdditiveEngine additive;
+        WavetableEngine wavetable;
+        ChordEngine chord;
+        SpeechEngine speech;
+        SwarmEngine swarm;
+        NoiseEngine noise;
+        ModalEngine modal;
+        BassDrumEngine bass_drum;
+        SnareDrumEngine snare_drum;
+        HiHatEngine hi_hat;
+        VirtualAnalogVcfEngine va_vcf;
+        PhaseDistortionEngine phase_distortion;
+        SixOpEngine six_op;
+        WaveTerrainEngine wave_terrain;
+        ChiptuneEngine chiptune;
+    };
 };
 
 // Whether a model's engine is ported; the others are silent placeholders.
@@ -153,11 +163,16 @@ struct Voice {
     i32 history[2][5];  // OUT's and AUX's last five half-rate samples, for the interpolation
     Engines engine;
 };
+// As many as the SDK keeps voices: definition.json's voiceCapacity plus one.
+const unsigned kLargeEngines = 9;
 // State shared by every voice of a track: chiptune's arpeggio, which steps
-// from note to note, and the random draws of its random mode.
+// from note to note, and the random draws of its random mode; and the large
+// engines, one lent to each voice whose model uses one.
 struct Shared {
     bool primed;  // storage starts zeroed
     chip::Arpeggiator arpeggiator;
     Random random;
+    u32 lent;     // a bit per large engine
+    LargeEngines large[kLargeEngines];
 };
 }

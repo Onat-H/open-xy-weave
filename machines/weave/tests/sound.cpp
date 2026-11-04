@@ -287,12 +287,40 @@ void behaviour() {
     }
     check(exact, "chord's AUX changes when rendered alone");
 }
+
+// The large engines: one lent to each voice of a model that uses one, given
+// back when its note ends or its model changes.
+void pool() {
+    static weave::Voice voices[weave::kLargeEngines];
+    static weave::Shared shared;
+    opxy::u32 pitch[opxy::block_frames];
+    for (unsigned i = 0; i < opxy::block_frames; ++i) pitch[i] = increment(220.0);
+    opxy::i32 output[opxy::block_frames];
+    const int large[3] = {weave::kParticle, weave::kString, weave::kStringMachine};
+    bool distinct = true;
+    for (unsigned v = 0; v < weave::kLargeEngines; ++v) {
+        opxy::i32 parameters[8] = {q31(model_value(large[v % 3])), 0, q31(0.3), q31(0.2), 0, 0, 0, 0};
+        weave::initialize(voices[v], shared, v + 1);
+        weave::start(voices[v], shared, v + 1);
+        weave::render(voices[v], shared, v + 1, output, parameters, pitch);
+        for (unsigned w = 0; w < v; ++w) distinct = distinct && voices[w].engine.large != voices[v].engine.large;
+        distinct = distinct && voices[v].engine.large;
+    }
+    check(distinct && shared.lent == (1u << weave::kLargeEngines) - 1, "voices share a large engine");
+    // A model without one gives it back; its next note in a large model takes one again.
+    opxy::i32 plain[8] = {q31(model_value(weave::kVirtualAnalog)), 0, 0, 0, 0, 0, 0, 0};
+    weave::render(voices[0], shared, 1, output, plain, pitch);
+    check(!voices[0].engine.large && shared.lent == (1u << weave::kLargeEngines) - 2, "a model change keeps its large engine");
+    for (unsigned v = 0; v < weave::kLargeEngines; ++v) weave::destroy(voices[v], shared, v + 1);
+    check(shared.lent == 0, "an ended note keeps its large engine");
+}
 }
 
 int main() {
     corners();
     tuning();
     behaviour();
+    pool();
     if (!failures) std::puts("PASS weave sound checks");
     return failures ? 1 : 0;
 }

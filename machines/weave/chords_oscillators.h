@@ -19,13 +19,17 @@ class StringSynthOscillator {
         next_sample_ = 0;
         segment_ = 0;
         frequency_ = 536871;  // Plaits' 0.001 a sample in 1' cycles
-        for (unsigned k = 0; k < 4; ++k) gain_[k] = 0;
+        for (unsigned k = 0; k < 4; ++k) gain_[k] = target_[k] = 0;
+        revision_ = 0;  // an engine's registrations count from 1
+        held_gain_ = 0;
+        held_shift_ = 0;
         edge_.init();
     }
 
-    // frequency: the 8' saw's, Q32; registration: 6 footage amplitudes, Q29;
-    // gain Q31, at most 0.25. Adds 2 x the mix to out, Q29.
-    void render(u32 frequency, const i32* registration, i32 gain, i32* out) {
+    // frequency: the 8' saw's, Q32; registration: 6 footage amplitudes, Q29,
+    // and revision, which the engine changes with them; gain Q31, at most
+    // 0.25. Adds 2 x the mix to out, Q29.
+    void render(u32 frequency, const i32* registration, u32 revision, i32 gain, i32* out) {
         // Above 0.5 cycles a sample at 1', Plaits halves the oscillator and
         // moves each footage up a slot pair, an octave, per halving: the same
         // pitches, without the highest footages.
@@ -35,14 +39,40 @@ class StringSynthOscillator {
             frequency >>= 1;
         }
         if (shift >= 8) return;  // too high: Plaits leaves the voice as it is
-        i32 r[7];
-        for (unsigned k = 0; k < 7; ++k) r[k] = k < shift || k - shift >= kFootages ? 0 : registration[k - shift];
-        // Saw gains, Q31: the squares as differences of saws an octave apart.
-        const i32 target[4] = {mul(r[0] + 2 * r[1], gain) * 4, mul(r[2] - r[1] + 2 * r[3], gain) * 4,
-                               mul(r[4] - r[3] + 2 * r[5], gain) * 4, mul(r[6] - r[5], gain) * 4};
+        // Saw gains, Q31: the squares as differences of saws an octave apart;
+        // they hold with the registration, the gain and the shift.
+        if (revision != revision_ || gain != held_gain_ || shift != held_shift_) {
+            i32 r[7];
+            for (unsigned k = 0; k < 7; ++k) r[k] = k < shift || k - shift >= kFootages ? 0 : registration[k - shift];
+            target_[0] = mul(r[0] + 2 * r[1], gain) * 4;
+            target_[1] = mul(r[2] - r[1] + 2 * r[3], gain) * 4;
+            target_[2] = mul(r[4] - r[3] + 2 * r[5], gain) * 4;
+            target_[3] = mul(r[6] - r[5], gain) * 4;
+            revision_ = revision;
+            held_gain_ = gain;
+            held_shift_ = shift;
+        }
         edge_.prepare(frequency_, frequency);
-        Ramp fm(static_cast<i32>(frequency_), static_cast<i32>(frequency));
-        Ramp g8(gain_[0], target[0]), g4(gain_[1], target[1]), g2(gain_[2], target[2]), g1(gain_[3], target[3]);
+        if (frequency == frequency_ && target_[0] == gain_[0] && target_[1] == gain_[1] && target_[2] == gain_[2] &&
+            target_[3] == gain_[3]) {
+            run<true>(Held(static_cast<i32>(frequency)), Held(gain_[0]), Held(gain_[1]), Held(gain_[2]), Held(gain_[3]), out);
+        } else {
+            run<false>(Ramp(static_cast<i32>(frequency_), static_cast<i32>(frequency)), Ramp(gain_[0], target_[0]),
+                       Ramp(gain_[1], target_[1]), Ramp(gain_[2], target_[2]), Ramp(gain_[3], target_[3]), out);
+        }
+        // Each interpolation lands on its target, as Plaits' float ones do.
+        frequency_ = frequency;
+        for (unsigned k = 0; k < 4; ++k) gain_[k] = target_[k];
+    }
+
+ private:
+    // A saw of a Q32 phase, -0.5..0.5, Q31.
+    static i32 saw(u32 phase) { return static_cast<i32>(phase - kHalfCycle) >> 1; }
+
+    // The chunk's samples, with the frequency and the saw gains ramping, or
+    // (kHeld) holding.
+    template <bool kHeld, class R>
+    void run(R fm, R g8, R g4, R g2, R g1, i32* out) {
         u32 phase = phase_, segment = segment_;
         i32 next_sample = next_sample_;
         for (unsigned i = 0; i < kChunk; ++i) {
@@ -61,7 +91,7 @@ class StringSynthOscillator {
                 if ((next_segment & 3) == 0) discontinuity -= s4;
                 if ((next_segment & 1) == 0) discontinuity -= s2;
                 if (discontinuity != 0) {
-                    const i32 t = edge_.at(phase & 0x1fffffffu, f);
+                    const i32 t = kHeld ? edge_.held_at(phase & 0x1fffffffu) : edge_.at(phase & 0x1fffffffu, f);
                     this_sample += mul(discontinuity, this_blep(t));
                     next_sample += mul(discontinuity, next_blep(t));
                 }
@@ -70,26 +100,20 @@ class StringSynthOscillator {
             next_sample += mul(saw(phase), s8) + mul(saw(phase << 1), s4) + mul(saw(phase << 2), s2) + mul(saw(phase << 3), s1);
             out[i] = add_saturating(out[i], this_sample >> 1);
         }
-        // Each interpolation lands on its target, as Plaits' float ones do.
-        frequency_ = frequency;
-        gain_[0] = target[0];
-        gain_[1] = target[1];
-        gain_[2] = target[2];
-        gain_[3] = target[3];
         phase_ = phase;
         segment_ = segment;
         next_sample_ = next_sample;
     }
-
- private:
-    // A saw of a Q32 phase, -0.5..0.5, Q31.
-    static i32 saw(u32 phase) { return static_cast<i32>(phase - kHalfCycle) >> 1; }
 
     u32 phase_;           // 8' cycles, Q32
     i32 next_sample_;     // Q31
     u32 segment_;         // Plaits' 1' segment, 0..7
     u32 frequency_;       // 8' cycles a sample, Q32
     i32 gain_[4];         // the 8', 4', 2' and 1' saws', Q31
+    i32 target_[4];       // the saw gains of the registration, gain and shift held
+    u32 revision_;
+    i32 held_gain_;
+    unsigned held_shift_;
     EdgeTimer edge_;
 };
 
@@ -127,9 +151,33 @@ class WavetableOscillator {
         Ramp gain(mantissa_ >> (e - exponent_), mantissa >> (e - exponent));
         Ramp fm(static_cast<i32>(frequency_), static_cast<i32>(frequency));
         const i32 waveform_target = mul(waveform, kWaveforms);  // Q27, 0..13.9999
-        Ramp wave(waveform_, waveform_target);
         u32 phase = phase_;
         i32 lp = lp_, differentiator = differentiator_, previous = previous_;
+        if (frequency == frequency_ && mantissa == mantissa_ && exponent == exponent_ && waveform_target == waveform_) {
+            // Everything holds: one cutoff, gain and pair of waves for the
+            // chunk, and the second wave only while the blend needs it.
+            const i32 cutoff = frequency >= (1u << 25) ? kOne31 : static_cast<i32>(frequency << 6);
+            const i16* const a = kIntegratedWaves + kChordWaves[waveform_target >> 27];
+            const i16* const b = kIntegratedWaves + kChordWaves[(waveform_target >> 27) + 1];
+            const i32 blend = (waveform_target & ((1 << 27) - 1)) << 4;
+            for (unsigned i = 0; i < kChunk; ++i) {
+                phase += frequency;
+                const u32 p = phase >> 25;
+                const i32 pf = static_cast<i32>((phase << 7) >> 1);
+                i32 s = lerp13(a, p, pf);
+                if (blend) s += mul(lerp13(b, p, pf) - s, blend);
+                differentiator += mul(s - previous - differentiator, cutoff);
+                previous = s;
+                lp += mul(differentiator - lp, cutoff);
+                out[i] = add_saturating(out[i], shifted(mul(lp, mantissa), exponent));
+            }
+            phase_ = phase;
+            lp_ = lp;
+            differentiator_ = differentiator;
+            previous_ = previous;
+            return;
+        }
+        Ramp wave(waveform_, waveform_target);
         for (unsigned i = 0; i < kChunk; ++i) {
             const u32 f = static_cast<u32>(fm.next());
             const i32 cutoff = f >= (1u << 25) ? kOne31 : static_cast<i32>(f << 6);  // min(128 f, 1)
@@ -165,7 +213,8 @@ class WavetableOscillator {
     // the integrated waves' derivative across 32 samples (0.25 cycles a
     // sample) keeps within range.
     static i32 lerp13(const i16* table, u32 index, i32 fraction) {
-        const i32 a = table[index], b = table[index + 1];
+        const i16* const at = table + index;
+        const i32 a = at[0], b = at[1];
         return a * 8192 + mul((b - a) * 8192, fraction);
     }
     // x 2^e, saturating.

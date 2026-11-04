@@ -61,11 +61,8 @@ inline u64 wide(u32 a, u32 b) {
 inline u64 wide(u64 a, u32 b) {
     return wide(static_cast<u32>(a), b) + (static_cast<u64>(static_cast<u32>(a >> 32) * b) << 32);
 }
-// a + b, saturating at the i32 range.
-inline i32 add_saturating(i32 a, i32 b) {
-    const i64 s = static_cast<i64>(a) + b;
-    return s > kOne31 ? kOne31 : s < -kOne31 ? -kOne31 : static_cast<i32>(s);
-}
+// a + b, saturating at the i32 range: one instruction on the Blackfin.
+inline i32 add_saturating(i32 a, i32 b) { return opxy::q31::add(a, b); }
 // A Q31 control from the OP-XY: 0..1, never negative.
 inline i32 unipolar(i32 q31) { return q31 < 0 ? 0 : q31; }
 
@@ -127,6 +124,10 @@ struct EdgeTimer {
     }
     i32 at(u32 num, u32 frequency) const {
         if (exact) return ratio(num, frequency);
+        return held_at(num);
+    }
+    // at() while the frequency holds across the chunk, which is never exact.
+    i32 held_at(u32 num) const {
         const i32 t = over(num, r);
         return t >= kOne30 ? kOne31 : t * 2;
     }
@@ -208,13 +209,24 @@ struct Random {
 const unsigned kChunk = 16;
 const unsigned kChunkShift = 4;
 
+// (target - state) / 16, truncating: a ramp never passes its target. Only a
+// ramp across more than the whole range needs the difference's 33rd bit.
+inline i32 chunk_step(i32 state, i32 target) {
+    const i32 d = static_cast<i32>(static_cast<u32>(target) - static_cast<u32>(state));
+    if (((target ^ state) & (target ^ d)) < 0) return static_cast<i32>((static_cast<i64>(target) - state) / static_cast<i64>(kChunk));
+    return (d + ((d >> 31) & static_cast<i32>(kChunk - 1))) >> kChunkShift;
+}
+
 struct Ramp {
     i32 value, step;
-    // Truncating division: the ramp never passes its target. The difference
-    // is taken in 64 bits, as a ramp may cross the whole range.
-    Ramp(i32 state, i32 target)
-        : value(state), step(static_cast<i32>((static_cast<i64>(target) - state) / static_cast<i64>(kChunk))) {}
+    Ramp(i32 state, i32 target) : value(state), step(chunk_step(state, target)) {}
     i32 next() { return value += step; }
+};
+// A Ramp whose state is already its target: a value that holds.
+struct Held {
+    i32 value;
+    explicit Held(i32 v) : value(v) {}
+    i32 next() const { return value; }
 };
 
 // A value moving to a new target over a block's four chunks, a quarter of the

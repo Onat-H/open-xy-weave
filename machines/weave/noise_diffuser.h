@@ -17,7 +17,7 @@ namespace noise {
 class Diffuser {
  public:
     void init() {
-        for (unsigned i = 0; i < kSize; ++i) buffer_[i] = 0;  // Reset() clears it
+        cleared_ = false;  // Reset() clears the lines; here, their first use does
         write_ptr_ = 0;
         lp_decay_ = 0;
         y1_ = 536870560;  // the LFO's initial amplitude, c / 4, Q30
@@ -28,6 +28,10 @@ class Diffuser {
     void process(i32 amount, i32 rt, i32* in_out) {
         const i32 kap = 1342177280;  // 0.625
         const i32 klp = 1610612736;  // 0.75
+        if (!cleared_) {
+            for (unsigned i = 0; i < kSize; ++i) buffer_[i] = 0;
+            cleared_ = true;
+        }
         i32 lp = lp_decay_;
         for (unsigned i = 0; i < kChunk; ++i) {
             write_ptr_ = (write_ptr_ - 1) & kMask;
@@ -93,6 +97,7 @@ class Diffuser {
     }
 
     i16 buffer_[kSize];
+    bool cleared_;
     unsigned write_ptr_;
     i32 lp_decay_;
     i32 y0_, y1_;  // the LFO's recurrence, Q30 (±0.5)

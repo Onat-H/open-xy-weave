@@ -74,8 +74,8 @@ in 0.15 s, an exponential ease-out that weaves the wave in behind it, and adds a
 row of fabric; with reduced motion the shuttle stays at rest. The artwork is
 grayscale throughout, so the installer's grayscale option leaves it unchanged.
 
-The screen renders with an engine of its own, kept off the GUI's stack (the
-string's delay lines make it 3.4 KB).
+The screen renders with engines of its own, kept off the GUI's stack (with
+dust's diffuser, 17.5 KB).
 
 ## Develop
 
@@ -264,7 +264,12 @@ sensitive; those are classified narrowly, each with its own measure:
   draws jumped ahead), additive's update once its amplitudes settle and its
   drives while its controls rest,
   wavetable's eight-wave blend once its coordinates rest, modal's mode groups
-  and the string once they have rung below -96 dB and -69 dB.
+  and the string once they have rung below -96 dB and -69 dB. Values that
+  hold are kept rather than recomputed: chord's and strmach's registration and
+  inversion, the saw gains and wave pair of an oscillator whose frequency and
+  level rest, a swarm grain's pitch and rate until its next grain. Dust's
+  band-passes ring one after another, without the impulse path while a chunk
+  has none.
 - **Eco** renders va, wshp, fm, grain, add, wtbl, chord, vcf, pd, the three
   6op banks, terrain, strmach and chip at 22.05 kHz: the models whose sound
   follows the note, or that scale their own times by the rate. The engine
@@ -299,7 +304,7 @@ sensitive; those are classified narrowly, each with its own measure:
   - **string** keeps int16 delay lines, with the newest samples also in int32
     for short strings, and rounding that feeds its error back.
   - **dust** keeps Plaits' 16 KB diffuser buffer; it rests while its amount
-    is 0.
+    is 0, and a note clears it only once it diffuses.
   - **snare**'s synthetic one-poles run at Q26: their state reaches 10 times
     the input near Nyquist, where Plaits' floats need no headroom.
   - **speech** decodes its word banks when the tables are generated. It
@@ -311,45 +316,52 @@ sensitive; those are classified narrowly, each with its own measure:
 Measured on an OP-XY with `sdk.py profile benchmark`: one voice of each model,
 note 60, controls at 50, Aux at 0. Stock's whole-voice timer includes the
 voice's filter and envelope, and 100% is its block budget of 580,352 cycles.
-Full rate was measured before Eco existed; Eco off renders the same samples:
+The full-rate column was measured before Eco and before later savings, so it
+overstates chord and strmach most; Eco off renders the same samples:
 
 | Model | Full rate | Eco | Model, without Eco | Full rate |
 | --- | --- | --- | --- | --- |
-| chord | 13.0% | 7.9% | swarm | 7.0% |
-| terrain | 10.0% | 6.3% | dust | 6.4% |
-| strmach | 9.3% | 6.3% | string | 6.2% |
-| vcf | 8.7% | 5.7% | snare | 6.1% |
-| add | 8.3% | 5.4% | hihat | 5.5% |
-| 6op 1, 2, 3 | 7.5-7.6% | 5.4-5.5% | kick | 5.5% |
-| pd | 6.2% | 4.5% | modal | 5.4% |
-| grain | 5.9% | 4.4% | noise | 5.0% |
-| va | 4.6% | 3.6% | speech | 3.5% |
+| terrain | 10.0% | 6.4% | hihat | 6.2% |
+| vcf | 8.7% | 5.7% | string | 6.2% |
+| 6op 1, 2, 3 | 7.5-7.6% | 5.4-5.5% | swarm | 6.0% |
+| add | 8.3% | 5.4% | snare | 5.7% |
+| chord | 13.0% | 4.9% | dust | 5.4% |
+| strmach | 9.3% | 4.7% | modal | 5.4% |
+| pd | 6.2% | 4.4% | kick | 5.3% |
+| grain | 5.9% | 4.4% | noise | 4.9% |
+| va | 4.6% | 3.7% | speech | 3.6% |
 | wshp | 4.5% | 3.6% | | |
 | fm | 3.3% | 2.9% | | |
 | chip | 3.0% | 2.7% | | |
 | wtbl | 2.9% | 2.6% | | |
 
 The SDK recommends at most 3.5%; on the same run stock's Simple is 1.6%, fm2op
-at most 3.1%, Karplus at most 3.5% and Macro Osc at most 4.1%. fm's 3.3% holds
+at most 3.0%, Karplus at most 3.4% and Macro Osc at most 4.1%. fm's 3.3% holds
 only without oversampling (see Port fidelity); oversampled, as with feedback,
-it was 8.3%. Aux between 0 and 100 renders both outputs: va goes from 4.6% to
-about 7.9%. The run moves each control from these defaults on va alone, so
+it was 8.3%. Aux between 0 and 100 renders both outputs: va goes from 3.7% to
+about 5.7%. The run moves each control from these defaults on va alone, so
 other models' other settings are not measured, nor is polyphony. On the device,
-Eco keeps several voices stable beside a playing track.
+Eco keeps several voices stable beside a playing track. A figure can move by
+several tenths between builds without its model's code changing: hihat has
+measured from 5.5% to 6.4%, so a small change between two runs proves little.
+The figures are block means, so they do not show the work of a note's start.
 
 `sdk.py test`'s host estimate, about 42,000 instructions, understates the
 device: fm's estimate was about 18,000 where the device measured 48,000 cycles.
 `tools/reference/timing.cpp` times one voice block per model on the host. Use it
 only to compare one engine before and after a change, and check on the device.
 
-Memory: a voice is 16.7 KB, the largest engine's (dust's diffuser buffer, as in
-Plaits). A voice capacity of 8 keeps one track's notes in their own voices, and a
-further note takes the oldest with stock's fade: the pool of 9 takes about 150 KB
-of the 2032 KB that all installed machines share. The compiled module holds
-410 KiB of it: 236 KiB of code and tables, 174 KiB of state. The audio callback's
-deepest path takes about 1.9 KB of stack (dust's render below the engine call);
-the compile report's 472 bytes leaves out the engines the call reaches through a
-register.
+Memory: a voice is 924 bytes. The SDK clears a voice's storage at every note
+start, so the three engines with long delay lines (dust, string and strmach;
+16.7 KB with dust's diffuser buffer, as in Plaits) are not in it: `Shared` holds
+nine, and a voice whose model uses one borrows it until its note ends or its
+model changes. A voice capacity of 8 keeps one track's notes in their own
+voices, and a further note takes the oldest with stock's fade: voices and
+engines take about 159 KB of the 2032 KB that all installed machines share. The
+compiled module holds 424 KiB of it: 241 KiB of code and tables, 182 KiB of
+state. The audio callback's deepest path takes about 2.1 KB of stack (dust's
+render below the engine call); the compile report's 152 bytes leave out the
+engines the call reaches through a register.
 
 ## Hardware and publication
 

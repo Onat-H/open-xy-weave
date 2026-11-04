@@ -32,6 +32,8 @@ class ChordEngine {
         morph_lp_ = 0;
         timbre_lp_ = 0;
         morph_ = timbre_ = 0;
+        registered_ = inverted_ = -1;  // no control is negative
+        revision_ = 0;
     }
 
     // The quantizer settles on its first call, so the four renders of a
@@ -52,15 +54,23 @@ class ChordEngine {
         morph_lp_ += mul(morph_ - morph_lp_, chords::kOnePole);
         timbre_lp_ += mul(timbre_ - timbre_lp_, chords::kOnePole);
 
-        // The registration: 1 - 2.15 morph, floored at 0, across 7 of 8 rows.
-        const i32 brightness = mul(morph_lp_, 1154272512);  // 2.15 morph / 4, Q31
-        const i32 position = brightness >= (1 << 29) ? 0 : mul(kOne31 - brightness * 4, 939389888);  // * 6.999 / 16, Q27
-        i32 registration[chords::kFootages];
-        chords::registration(kChordRegistrations, position, registration);
-
-        unsigned note[chords::kVoices], octave[chords::kVoices];
-        i32 amplitude[chords::kVoices];
-        const unsigned mask = bank_.invert(timbre_lp_, note, octave, amplitude);
+        // The registration: 1 - 2.15 morph, floored at 0, across 7 of 8 rows;
+        // like the inversion, recomputed only when its smoothed control moves.
+        if (morph_lp_ != registered_) {
+            const i32 brightness = mul(morph_lp_, 1154272512);  // 2.15 morph / 4, Q31
+            const i32 position = brightness >= (1 << 29) ? 0 : mul(kOne31 - brightness * 4, 939389888);  // * 6.999 / 16, Q27
+            chords::registration(kChordRegistrations, position, registration_);
+            registered_ = morph_lp_;
+            ++revision_;
+        }
+        if (timbre_lp_ != inverted_) {
+            mask_ = bank_.invert(timbre_lp_, note_, octave_, amplitude_);
+            inverted_ = timbre_lp_;
+        }
+        const unsigned* note = note_;
+        const unsigned* octave = octave_;
+        const i32* amplitude = amplitude_;
+        const unsigned mask = mask_;
         const u32* ratios = bank_.ratios();
 
         for (unsigned i = 0; i < kChunk; ++i) out[i] = aux[i] = 0;
@@ -75,12 +85,18 @@ class ChordEngine {
             const u32 f = chords::note_frequency(f0, ratios[note[v]], octave[v]);
             const i32 divide_down = mul(kOne31 - wavetable, chords::divide_down_gain(f));
             if (wavetable) wavetable_[v].render(detune(f), mul(amplitude[v], wavetable), waveform, destination);
-            if (divide_down) divide_down_[v].render(f, registration, mul(amplitude[v], divide_down), destination);
+            if (divide_down) divide_down_[v].render(f, registration_, revision_, mul(amplitude[v], divide_down), destination);
         }
-        for (unsigned i = 0; i < kChunk; ++i) {
-            // Saturating at Q29's +-4, beyond the clip that follows the gain.
-            out[i] = want_out ? add_saturating(out[i], aux[i]) : 0;
-            aux[i] = want_aux ? add_saturating(add_saturating(aux[i], aux[i]), aux[i]) : 0;
+        // Saturating at Q29's +-4, beyond the clip that follows the gain.
+        if (want_out) {
+            for (unsigned i = 0; i < kChunk; ++i) out[i] = add_saturating(out[i], aux[i]);
+        } else {
+            for (unsigned i = 0; i < kChunk; ++i) out[i] = 0;
+        }
+        if (want_aux) {
+            for (unsigned i = 0; i < kChunk; ++i) aux[i] = add_saturating(add_saturating(aux[i], aux[i]), aux[i]);
+        } else {
+            for (unsigned i = 0; i < kChunk; ++i) aux[i] = 0;
         }
     }
 
@@ -99,5 +115,11 @@ class ChordEngine {
     i32 morph_lp_, timbre_lp_;  // Plaits' ONE_POLE per render, Q31
     bool settle_;
     i32 morph_, timbre_;        // per block
+    // The registration and inversion, and the smoothed controls they hold for.
+    i32 registration_[chords::kFootages];
+    unsigned note_[chords::kVoices], octave_[chords::kVoices], mask_;
+    i32 amplitude_[chords::kVoices];
+    i32 registered_, inverted_;
+    u32 revision_;  // counts the registration's changes, for the oscillators
 };
 }  // namespace weave

@@ -51,6 +51,7 @@ class Particle {
                 // s = u / density: u brought to the density's scale, below its mantissa.
                 const i32 t = over(u << (-32 - c.exact.e), c.over_density);
                 s[i] = t >= kOne30 ? kOne31 : t * 2;
+                aux[i] += s[i] >> 3;
                 if (l.at == kChunk) {  // can_randomize_frequency
                     const i32 v = static_cast<i32>(float_word(random.word()) - 0x80000000u);  // 2 u - 1, Q31
                     if (want_out) {
@@ -66,7 +67,6 @@ class Particle {
                     l.at = i;
                 }
             }
-            aux[i] += s[i] >> 3;
             u = next(random, c.density);
         }
         if (!want_out || (l.at == kChunk && resting_)) return false;
@@ -80,23 +80,47 @@ class Particle {
         return true;
     }
 
-    // Svf::process for sample i, the input pre_gain s entering as G pre_gain s;
-    // below f = 0.25, g stays below 1. Q22.
-    static i32 step(BandLane& l, unsigned i) {
-        if (i == l.at) {
-            l.g = l.ng;
-            l.G = l.nG;
-            l.K = l.nK;
-            l.k = l.nk;
+    // Svf::process over the chunk, its band-pass added to sum, the input
+    // pre_gain s entering as G pre_gain s; below f = 0.25, g stays below 1.
+    // Q22. A chunk without impulses only rings.
+    static void run(BandLane& l, i32* sum) {
+        i32 g = l.g, G = l.G, K = l.K, s1 = l.s1, s2 = l.s2;
+        const i32 limit = Svf::kLimit;
+        if (l.at == kChunk) {
+            for (unsigned i = 0; i < kChunk; ++i) {
+                const i32 v1 = -mul(G, s2) - mul(K, s1);
+                const i32 bp = v1 + s1;
+                s1 = clamp(bp + v1, -limit, limit);
+                const i32 v2 = mul(g, bp);
+                const i32 lp = v2 + s2;
+                s2 = clamp(lp + v2, -limit, limit);
+                sum[i] += clamp(bp, -limit, limit);
+            }
+        } else {
+            i32 k = l.k;
+            const i32* const s = l.s;
+            for (unsigned i = 0; i < kChunk; ++i) {
+                if (i == l.at) {
+                    g = l.ng;
+                    G = l.nG;
+                    K = l.nK;
+                    k = l.nk;
+                }
+                const i32 v1 = (mul(k, s[i]) >> 5) - mul(G, s2) - mul(K, s1);
+                const i32 bp = v1 + s1;
+                s1 = clamp(bp + v1, -limit, limit);
+                const i32 v2 = mul(g, bp);
+                const i32 lp = v2 + s2;
+                s2 = clamp(lp + v2, -limit, limit);
+                sum[i] += clamp(bp, -limit, limit);
+            }
+            l.k = k;
         }
-        const i32 s = l.s[i];
-        const i32 v1 = (s ? mul(l.k, s) >> 5 : 0) - mul(l.G, l.s2) - mul(l.K, l.s1);
-        const i32 bp = v1 + l.s1;
-        l.s1 = clamp(bp + v1, -Svf::kLimit, Svf::kLimit);
-        const i32 v2 = mul(l.g, bp);
-        const i32 lp = v2 + l.s2;
-        l.s2 = clamp(lp + v2, -Svf::kLimit, Svf::kLimit);
-        return clamp(bp, -Svf::kLimit, Svf::kLimit);
+        l.g = g;
+        l.G = G;
+        l.K = K;
+        l.s1 = s1;
+        l.s2 = s2;
     }
 
     void end(const BandLane& l) {
@@ -177,7 +201,7 @@ class ParticleEngine {
         i32 o[kChunk], a[kChunk];
         for (unsigned i = 0; i < kChunk; ++i) o[i] = a[i] = 0;
         // The impulses, particle by particle in Plaits' order of random words;
-        // then the running band-passes side by side.
+        // then the running band-passes, one after the other.
         i32 s[kParticles][kChunk];
         noise::BandLane lane[kParticles];
         unsigned index[kParticles], count = 0;
@@ -188,12 +212,10 @@ class ParticleEngine {
             for (unsigned i = 0; i < kChunk; ++i) out[i] = 0;
             return;
         }
-        for (unsigned i = 0; i < kChunk; ++i) {
-            i32 sum = 0;
-            for (unsigned k = 0; k < count; ++k) sum += noise::Particle::step(lane[k], i);
-            o[i] = sum;
+        for (unsigned k = 0; k < count; ++k) {
+            noise::Particle::run(lane[k], o);
+            particle_[index[k]].end(lane[k]);
         }
-        for (unsigned k = 0; k < count; ++k) particle_[index[k]].end(lane[k]);
         // The post filter: a low-pass at the note (below 0.49), q 0.5.
         const u32 post = f0 < 2104533975u ? f0 : 2104533975u;
         if (post != post_f_) {

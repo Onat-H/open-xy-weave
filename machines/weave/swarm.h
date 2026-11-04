@@ -26,6 +26,10 @@ class GrainEnvelope {
         amplitude_ = kOne30;  // 0.5
         previous_large_ = false;
         filter_coefficient_ = 0;
+        increment_ = 0;
+        held_m_ = 0;  // a Float's mantissa is never 0
+        held_e_ = 0;
+        held_fm_ = 0;
     }
 
     // rate is the density, fm Q27 (16 = 2^31).
@@ -36,7 +40,14 @@ class GrainEnvelope {
             fm_ = 1u << 31;       // 16
             randomize = true;
         } else {
-            const u64 phase = static_cast<u64>(phase_) + fixed_of(times(rate, make(fm_, -27)), 31);  // rate fm below 1.3
+            // rate fm, below 1.3: it changes only with a grain or the density.
+            if (rate.m != held_m_ || rate.e != held_e_ || fm_ != held_fm_) {
+                increment_ = fixed_of(times(rate, make(fm_, -27)), 31);
+                held_m_ = rate.m;
+                held_e_ = rate.e;
+                held_fm_ = fm_;
+            }
+            const u64 phase = static_cast<u64>(phase_) + increment_;
             phase_ = static_cast<u32>(phase) & 0x7fffffffu;  // phase -= int(phase)
             randomize = phase >= (1u << 31);
         }
@@ -81,6 +92,10 @@ class GrainEnvelope {
     i32 amplitude_;        // Q31
     bool previous_large_;
     i32 filter_coefficient_;  // Q31
+    u32 increment_;           // rate fm, Q31, for the rate and fm held
+    u32 held_m_;
+    i32 held_e_;
+    u32 held_fm_;
 };
 
 // Plaits' AdditiveSawOscillator: a polyBLEP saw added to out at a level,
@@ -92,36 +107,49 @@ class AdditiveSaw {
         phase_ = 0;
         next_sample_ = 0;
         frequency_ = 42949673;  // 0.01
+        frequency_of_chunk_ = frequency_;
         gain_ = 0;
     }
 
     void render(u32 frequency, i32 level, i32* out) {
         if (frequency > kMaxFrequency) frequency = kMaxFrequency;
-        Ramp fm(static_cast<i32>(frequency_), static_cast<i32>(frequency)), gain(gain_, level);
+        if (frequency == frequency_) {
+            run(Held(static_cast<i32>(frequency)), Ramp(gain_, level), out);
+        } else {
+            run(Ramp(static_cast<i32>(frequency_), static_cast<i32>(frequency)), Ramp(gain_, level), out);
+        }
+        frequency_ = frequency_of_chunk_;
+    }
+
+ private:
+    template <class F>
+    void run(F fm, Ramp gain, i32* out) {
+        u32 phase = phase_;
         i32 next_sample = next_sample_;  // Q31
         for (unsigned i = 0; i < kChunk; ++i) {
             i32 this_sample = next_sample;
             next_sample = 0;
             const u32 f = static_cast<u32>(fm.next());
-            const u32 previous = phase_;
-            phase_ += f;
-            if (phase_ < previous) {
-                const i32 t = fraction(phase_, f);
+            const u32 previous = phase;
+            phase += f;
+            if (phase < previous) {
+                const i32 t = fraction(phase, f);
                 this_sample -= this_blep(t);
                 next_sample -= next_blep(t);
             }
-            next_sample += static_cast<i32>(phase_ >> 1);
+            next_sample += static_cast<i32>(phase >> 1);
             out[i] += mul(this_sample - kOne30, gain.next()) >> 1;  // (2 x - 1) gain
         }
-        frequency_ = static_cast<u32>(fm.value);
-        gain_ = gain.value;
+        phase_ = phase;
         next_sample_ = next_sample;
+        frequency_of_chunk_ = static_cast<u32>(fm.value);
+        gain_ = gain.value;
     }
 
- private:
     u32 phase_;
     i32 next_sample_;
     u32 frequency_;
+    u32 frequency_of_chunk_;
     i32 gain_;
 };
 
@@ -219,6 +247,9 @@ class SwarmVoice {
         envelope_.init();
         saw.init();
         sine.init();
+        held_f0_ = 0;
+        held_octaves_ = held_spread_ = 0;
+        held_frequency_ = 0;
     }
 
     // The chunk's grain step: the voice's frequency (Q32) and level (Q31).
@@ -227,10 +258,18 @@ class SwarmVoice {
         envelope_.step(density, start_burst, random);
         amplitude = envelope_.amplitude(size_ratio) >> 3;  // / kNumSwarmVoices
         const i32 expo = envelope_.frequency(size_ratio >= (1 << 25));
-        // f0 2^(48 expo spread rank / 12) (1 + rank (rank + 0.01) spread / 4).
-        const u32 f = transpose(f0, mul(expo, mul(spread, rank_octaves_)), 0x7fffffffu);
-        const u32 linear = static_cast<u32>(mul(static_cast<i32>(f), mul(spread, linear_)));
-        frequency = f + linear > 0x7fffffffu ? 0x7fffffffu : f + linear;
+        // f0 2^(48 expo spread rank / 12) (1 + rank (rank + 0.01) spread / 4);
+        // a grain's pitch holds until the next grain or a change of f0 or spread.
+        const i32 octaves = mul(expo, mul(spread, rank_octaves_));
+        if (f0 != held_f0_ || octaves != held_octaves_ || spread != held_spread_) {
+            const u32 f = transpose(f0, octaves, 0x7fffffffu);
+            const u32 linear = static_cast<u32>(mul(static_cast<i32>(f), mul(spread, linear_)));
+            held_frequency_ = f + linear > 0x7fffffffu ? 0x7fffffffu : f + linear;
+            held_f0_ = f0;
+            held_octaves_ = octaves;
+            held_spread_ = spread;
+        }
+        frequency = held_frequency_;
     }
 
     AdditiveSaw saw;
@@ -239,6 +278,9 @@ class SwarmVoice {
  private:
     i32 rank_octaves_, linear_;
     GrainEnvelope envelope_;
+    u32 held_f0_;  // no f0 is 0: note_range
+    i32 held_octaves_, held_spread_;
+    u32 held_frequency_;
 };
 }  // namespace noise
 
