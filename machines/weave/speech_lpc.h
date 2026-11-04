@@ -73,7 +73,7 @@ inline Frame word_frame(u32 index) {
 // x times a transposition's ratio, in full: transpose() drops a bit at 0
 // semitones, which would move the LPC clock off Plaits' exact sixth.
 inline i64 scaled(u32 x, const Transposition& t) {
-    return (static_cast<i64>(x) * t.mantissa) >> (31 - t.shift);  // shift at most 11 within +-127 semitones
+    return static_cast<i64>(wide(x, static_cast<u32>(t.mantissa)) >> (31 - t.shift));  // shift at most 11 within +-127 semitones
 }
 
 // Plaits' LPCSpeechSynth without prosody: the pitch comes from the note alone.
@@ -205,7 +205,7 @@ class LpcController {
     void render(bool trigger, int bank, u32 f0, i32 address, i32 formant_shift, i32 gain, Random& random,
                 i32* excitation, i32* output) {
         // f0 5.5125 / rate_ratio, constrained to 0.5 a sample as Plaits constrains it.
-        const i64 f = (scaled(f0, inverse_ratio_) * 92484403) >> 24;  // 5.5125, Q24
+        const i64 f = static_cast<i64>(wide(static_cast<u64>(scaled(f0, inverse_ratio_)), 92484403u) >> 24);  // 5.5125, Q24
         const u32 frequency = f >= (1u << 31) ? 1u << 31 : static_cast<u32>(f);
         if (frequency != frequency_) {
             frequency_ = frequency;
@@ -222,13 +222,12 @@ class LpcController {
         if (trigger) {
             if (bank == -1) {
                 // A pseudo-random consonant, for one frame: (address + 3 shift + 7 f0) 8.
-                const i64 r = (static_cast<i64>(address) * 16 + static_cast<i64>(formant_shift) * 48 +
-                               static_cast<i64>(f0) * 56) >> 32;
+                const i64 r = (wide(address, 16) + wide(formant_shift, 48) + static_cast<i64>(wide(f0, 56u))) >> 32;
                 playback_frame_ = static_cast<i32>(r) % kConsonants + kVowels;
                 last_playback_frame_ = playback_frame_ + 1;
             } else {
                 const int words = kSpeechBanks[bank + 1] - kSpeechBanks[bank] - 1;
-                int word = static_cast<int>((static_cast<i64>(address) * words) >> 31);
+                int word = static_cast<int>(wide(address, words) >> 31);
                 if (word >= words) word = words - 1;
                 const u32 first = kSpeechWords[kSpeechBanks[bank]];
                 playback_frame_ = kSpeechWords[kSpeechBanks[bank] + word] - first;

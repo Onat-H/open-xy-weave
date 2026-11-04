@@ -15,6 +15,7 @@ using opxy::i16;
 using opxy::i32;
 using opxy::i64;
 using opxy::u32;
+typedef __UINT64_TYPE__ u64;
 
 const i32 kOne29 = 1 << 29;
 const i32 kOne30 = 1 << 30;
@@ -29,12 +30,36 @@ inline u32 clampu(u32 x, u32 low, u32 high) { return x < low ? low : x > high ? 
 inline i32 maximum(i32 a, i32 b) { return a > b ? a : b; }
 inline i32 minimum(i32 a, i32 b) { return a < b ? a : b; }
 inline i32 absolute(i32 x) { return x < 0 ? -x : x; }
-// Leading zeros of a nonzero 64-bit value, from two 32-bit counts: the
-// Blackfin's reviewed runtime (the SDK's tooling/runtime.py) counts 32 bits
-// only.
-inline int clz64(__UINT64_TYPE__ x) {
+// The OP-XY build links no libgcc helpers (the SDK's macOS toolchain has
+// none), so nothing here may need one: no __builtin_clz and no product of
+// two 64-bit values.
+
+// Leading zeros of x, 32 for 0: Blackfin's SIGNBITS (__builtin_clrsb), one
+// instruction, where __builtin_clz calls a helper.
+inline int clz32(u32 x) { return static_cast<i32>(x) < 0 ? 0 : __builtin_clrsb(static_cast<i32>(x)) + 1; }
+// Leading zeros of a nonzero 64-bit value.
+inline int clz64(u64 x) {
     const u32 high = static_cast<u32>(x >> 32);
-    return high ? __builtin_clz(high) : 32 + __builtin_clz(static_cast<u32>(x));
+    return high ? clz32(high) : 32 + clz32(static_cast<u32>(x));
+}
+// a b exactly. The high word comes from Blackfin's Q31 multiply, the low
+// word from a 32-bit one. Only -2^31 squared saturates the Q31 product; bit
+// 31 of the low word, which the high word's lowest bit must match, corrects
+// it.
+inline i64 wide(i32 a, i32 b) {
+    const i32 q = mul(a, b);  // floor(a b / 2^31)
+    const u32 low = static_cast<u32>(a) * static_cast<u32>(b);
+    const i32 high = (q >> 1) + ((q ^ static_cast<i32>(low >> 31)) & 1);  // floor(a b / 2^32)
+    return static_cast<i64>(static_cast<u64>(static_cast<u32>(high)) << 32 | low);
+}
+// a b exactly, unsigned: the signed product plus the words a sign took away.
+inline u64 wide(u32 a, u32 b) {
+    const u32 lost = (static_cast<i32>(a) < 0 ? b : 0) + (static_cast<i32>(b) < 0 ? a : 0);
+    return static_cast<u64>(wide(static_cast<i32>(a), static_cast<i32>(b))) + (static_cast<u64>(lost) << 32);
+}
+// a b for a product below 2^64.
+inline u64 wide(u64 a, u32 b) {
+    return wide(static_cast<u32>(a), b) + (static_cast<u64>(static_cast<u32>(a >> 32) * b) << 32);
 }
 // a + b, saturating at the i32 range.
 inline i32 add_saturating(i32 a, i32 b) {
@@ -48,7 +73,7 @@ inline i32 unipolar(i32 q31) { return q31 < 0 ? 0 : q31; }
 // den 0). One 32-bit division with a 16-bit divisor, about 2^-15 precision.
 inline i32 ratio(u32 num, u32 den) {
     if (num >= den) return kOne31;
-    const u32 shift = static_cast<u32>(__builtin_clz(den));
+    const u32 shift = static_cast<u32>(clz32(den));
     const u32 divisor = (den << shift) >> 16;  // 2^15..2^16 - 1
     const u32 quotient = (num << shift) / (divisor + 1);
     return quotient >= 65536u ? kOne31 : static_cast<i32>(quotient << 15);
@@ -67,7 +92,7 @@ inline Reciprocal reciprocal(u32 x) {
     Reciprocal r;
     if (x == 0) x = 1;
     r.value = x;
-    r.shift = static_cast<u32>(__builtin_clz(x));
+    r.shift = static_cast<u32>(clz32(x));
     const u32 normal = x << r.shift;  // 2^31..2^32 - 1: d = normal / 2^32 in [0.5, 1)
     u32 seed = (0xffffffffu / (normal >> 16)) << 14;  // about 2^62 / normal = 1 / (2d) in Q31
     i32 scale = seed > static_cast<u32>(kOne31) ? kOne31 : static_cast<i32>(seed);
@@ -161,7 +186,7 @@ const u32 kA0 = 5356535u;
 // a thousandth of a semitone.
 inline i32 midi_note(u32 frequency) {
     if (frequency == 0) frequency = 1;
-    const u32 shift = static_cast<u32>(__builtin_clz(frequency));
+    const u32 shift = static_cast<u32>(clz32(frequency));
     const u32 normal = frequency << shift;  // 2^31..2^32 - 1
     const u32 index = (normal >> 26) & 31u, weight = (normal >> 10) & 0xffffu;
     const i32 a = kLog2[index], b = kLog2[index + 1];

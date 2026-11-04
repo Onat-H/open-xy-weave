@@ -33,7 +33,7 @@ class Diffuser {
             write_ptr_ = (write_ptr_ - 1) & kMask;
             if ((write_ptr_ & 31) == 0) {  // the LFO steps: Next()
                 const i32 y = y0_;
-                const i32 slow = static_cast<i32>((static_cast<i64>(y) * 22) >> 24);  // (2 - c) y
+                const i32 slow = static_cast<i32>(wide(y, 22) >> 24);  // (2 - c) y
                 y0_ = y * 2 - y1_ - slow;
                 y1_ = y;
             }

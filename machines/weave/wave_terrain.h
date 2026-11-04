@@ -17,7 +17,7 @@ struct Inverse {
 
 inline Inverse inverse(u32 den) {
     Inverse r;
-    r.shift = static_cast<u32>(__builtin_clz(den));
+    r.shift = static_cast<u32>(clz32(den));
     const u32 d = den << r.shift;  // 2^31..2^32 - 1
     const u32 index = (d >> 24) & 127u;
     const i32 a = kTerrainInverse[index], b = kTerrainInverse[index + 1];
@@ -106,10 +106,11 @@ inline i32 height(const Point& p, u32 index) {
 
 // stmlib's fast_rsqrt_carmack of a norm in Q27 (its float bit trick on the
 // norm's float encoding, then its one Newton step), Q28. Only for the
-// path's rare renormalisation, so it may use 64-bit products.
+// path's rare renormalisation. The norm is at least 2^-5, so y stays below
+// 2^31.
 inline i32 rsqrt(i32 norm) {
     const u32 n = static_cast<u32>(maximum(norm, 1 << 22));
-    const u32 zeros = static_cast<u32>(__builtin_clz(n));
+    const u32 zeros = static_cast<u32>(clz32(n));
     const u32 mantissa = ((n << zeros) << 1) >> 9;  // the 23 bits below the leading one
     const u32 bits = (static_cast<u32>(31 - static_cast<i32>(zeros) - 27 + 127) << 23) | mantissa;
     const u32 guess = 0x5f3759dfu - (bits >> 1);
@@ -117,8 +118,9 @@ inline i32 rsqrt(i32 norm) {
     const i32 exponent = static_cast<i32>(guess >> 23) - 122;
     const i64 significand = static_cast<i64>((guess & 0x7fffffu) | 0x800000u);
     const i64 y = exponent >= 0 ? significand << exponent : significand >> -exponent;
-    const i64 half = (static_cast<i64>(n) * ((y * y) >> 28)) >> 28;  // norm y^2 / 2, Q28
-    const i64 r = (y * ((3 << 27) - half)) >> 28;                     // y (1.5 - norm y^2 / 2)
+    const i32 y31 = static_cast<i32>(y);
+    const i64 half = static_cast<i64>(wide(static_cast<u64>(wide(y31, y31) >> 28), n) >> 28);  // norm y^2 / 2, Q28
+    const i64 r = wide(y31, static_cast<i32>((3 << 27) - half)) >> 28;                       // y (1.5 - norm y^2 / 2)
     return r > kOne31 ? kOne31 : r < 0 ? 0 : static_cast<i32>(r);
 }
 
@@ -230,9 +232,9 @@ class WaveTerrainEngine {
     // Plaits' Fast2Sin(f), epsilon = 2 sin(pi f) as pi f (2 - 0.32 (pi f)^2),
     // for f = f0 / 2 given as f0 (up to 2^31), Q30.
     static i32 fast_2_sin(u32 f0) {
-        const i32 fp = static_cast<i32>((static_cast<i64>(f0) * 843314880) >> 31);  // pi f, Q30
+        const i32 fp = static_cast<i32>(wide(f0, 843314880u) >> 31);  // pi f, Q30
         const i32 term = (2 << 29) - mul(mul(fp, fp), 687194752);                    // 2 - 0.32 (pi f)^2, Q29
-        return static_cast<i32>((static_cast<i64>(fp) * term) >> 29);
+        return static_cast<i32>(wide(fp, term) >> 29);
     }
 
     i32 x_, y_;                  // the path's state, Q29

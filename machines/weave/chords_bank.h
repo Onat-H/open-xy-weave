@@ -19,8 +19,8 @@ const i32 kOnePole = 214748368;  // ONE_POLE coefficient 0.1f, Q31
 // octave. f0 is held below 0.5 (Plaits' engines silence everything above),
 // and the result saturates at 1.0.
 inline u32 note_frequency(u32 f0, u32 ratio, unsigned octave) {
-    const i64 product = static_cast<i64>(f0 > 0x7fffffffu ? 0x7fffffffu : f0) * ratio;  // Q62
-    const i64 f = product >> (32 - octave);
+    const u64 product = wide(f0 > 0x7fffffffu ? 0x7fffffffu : f0, ratio);  // Q62
+    const u64 f = product >> (32 - octave);
     return f > 0xffffffff ? 0xffffffffu : static_cast<u32>(f);
 }
 
@@ -65,7 +65,7 @@ class ChordBank {
     // and amplitude (Q31); returns the voices holding the root, which Plaits
     // sends to AUX.
     unsigned invert(i32 inversion, unsigned* note, unsigned* octave, i32* amplitude) const {
-        const i64 scaled = static_cast<i64>(inversion) * (kNotes * kVoices);  // Q31
+        const i64 scaled = wide(inversion, static_cast<i32>(kNotes * kVoices));  // Q31
         const u32 integral = static_cast<u32>(scaled >> 31);                 // 0..19
         const i32 fractional = static_cast<i32>(scaled & 0x7fffffff);
         const u32 rotations = integral / kNotes, rotated = integral % kNotes;

@@ -8,8 +8,6 @@
 
 namespace weave {
 namespace noise {
-// 64-bit products only: the Blackfin's runtime has no 64-bit shifts by a
-// variable count, so the shifts below are constant.
 typedef __UINT64_TYPE__ u64;  // as opxy/types.hpp gives the others
 
 // stmlib::Random::GetFloat() is the word converted to float: rounded to 24
@@ -17,7 +15,7 @@ typedef __UINT64_TYPE__ u64;  // as opxy/types.hpp gives the others
 // Q32 fraction; 0xffffffff where it rounds up to 1.0.
 inline u32 float_word(u32 w) {
     if (w < (1u << 24)) return w;
-    const u32 drop = 8 - static_cast<u32>(__builtin_clz(w));  // 1..8 bits below the 24
+    const u32 drop = 8 - static_cast<u32>(clz32(w));  // 1..8 bits below the 24
     const u32 half = 1u << (drop - 1), rest = w & ((1u << drop) - 1), base = w - rest;
     if (rest > half || (rest == half && ((base >> drop) & 1u))) {
         const u32 up = base + (1u << drop);
@@ -33,7 +31,7 @@ inline Reciprocal inverse(u32 x) {
     Reciprocal r;
     if (x == 0) x = 1;
     r.value = x;
-    r.shift = static_cast<u32>(__builtin_clz(x));
+    r.shift = static_cast<u32>(clz32(x));
     const u32 n = x << r.shift;
     if (n <= 0x80000001u) {  // d = 0.5 (to Q31): 1 / (2d) saturated
         r.scale = kOne31;
@@ -65,13 +63,13 @@ inline Float make(u32 x, i32 e) {  // x 2^e
         const Float zero = {0x80000000u, -256};
         return zero;
     }
-    const u32 s = static_cast<u32>(__builtin_clz(x));
+    const u32 s = static_cast<u32>(clz32(x));
     const Float f = {x << s, e - static_cast<i32>(s)};
     return f;
 }
 
 inline Float times(Float a, Float b) {
-    const u64 p = static_cast<u64>(a.m) * b.m;  // 2^62..2^64
+    const u64 p = wide(a.m, b.m);  // 2^62..2^64
     const bool top = (p >> 63) != 0;
     const Float f = {top ? static_cast<u32>(p >> 32) : static_cast<u32>(p >> 31), a.e + b.e + (top ? 32 : 31)};
     return f;

@@ -27,10 +27,10 @@ inline u64 to_float(u64 x) {
 inline u32 noise_rate(u32 f0, i32 harmonics) {
     const u64 one = static_cast<u64>(1) << 62;
     const u64 h = to_float(static_cast<u32>(harmonics));  // Q31
-    const u64 m = to_float(one + to_float(one - to_float(h * h)));  // (16 + 16 (1 - h^2)) / 16, Q62
+    const u64 m = to_float(one + to_float(one - to_float(wide(static_cast<u32>(h), static_cast<u32>(h)))));  // (16 + 16 (1 - h^2)) / 16, Q62
     // m = M 2^e with M within 24 bits: f0 16 m / 2^62 in Q32 is f0 M / 2^(58 - e).
     const int e = 40 - clz64(m);
-    const u64 rate = to_float(static_cast<u64>(f0) * (m >> e)) >> (58 - e);
+    const u64 rate = to_float(wide(f0, static_cast<u32>(m >> e))) >> (58 - e);
     return rate >= kHalfCycle ? kHalfCycle : static_cast<u32>(rate);
 }
 
@@ -40,7 +40,7 @@ inline u32 noise_rate(u32 f0, i32 harmonics) {
 inline bool clock_step(u32& phase, u32 rate) {
     u32 s = phase + rate;
     bool wrapped = s < phase;
-    const int width = wrapped ? 33 : 32 - __builtin_clz(s | 1);
+    const int width = wrapped ? 33 : 32 - clz32(s | 1);
     if (width > 24) {
         const u32 unit = 1u << (width - 24), half = unit >> 1, rest = s & (unit - 1);
         s -= rest;
@@ -67,7 +67,7 @@ class SquareNoise {
         // 1, 1.304, 1.466, 1.787, 1.932, 2.536 (as floats), Q29.
         static const u32 kRatios[6] = {536870912u, 700079680u, 787052736u, 959388288u, 1037234624u, 1361504640u};
         for (int i = 0; i < 6; ++i) {
-            const u64 f = to_float(static_cast<u64>(f0) * kRatios[i]) >> 28;  // 2 f0 ratio as a float, Q32
+            const u64 f = to_float(wide(f0, kRatios[i])) >> 28;  // 2 f0 ratio as a float, Q32
             increment_[i] = f >= kHighest ? kHighest : static_cast<u32>(f);
         }
     }
@@ -102,7 +102,7 @@ class RingModNoise {
         const u32 f = f0 << 1;
         const u64 ratio = static_cast<u64>(unit_of(over(f, reciprocal(f + 42949673u))));  // Q31
         static const u32 kFrequencies[6] = {19478310u, 733358336u, 49669688u, 786436736u, 71095832u, 1022611264u};  // 200, 7530, 510, 8075, 730, 10500 Hz
-        for (int i = 0; i < 6; ++i) frequency_[i] = static_cast<u32>((kFrequencies[i] * ratio) >> 31);
+        for (int i = 0; i < 6; ++i) frequency_[i] = static_cast<u32>(wide(kFrequencies[i], static_cast<u32>(ratio)) >> 31);
     }
 
     void render(i32* out) {

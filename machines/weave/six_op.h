@@ -101,7 +101,7 @@ class SixOpEngine {
     // initial state: Plaits reads it only at the trigger, its first call
     // after the engine starts.
     static u32 patch_index(i32 harmonics) {
-        const i64 v = (static_cast<i64>(harmonics) * 2190433280LL) >> 26;  // harmonics * 1.02f * 32, Q31
+        const i64 v = static_cast<i64>(wide(static_cast<u32>(harmonics), 2190433280u) >> 26);  // harmonics * 1.02f * 32, Q31
         if (v <= (1 << 30)) return 0;                                       // at most 0.5: 0
         const i64 q = (v - 10737418) >> 31;                                 // v - 0.5 + 0.495
         return q > 31 ? 31 : static_cast<u32>(q);
@@ -143,7 +143,7 @@ class SixOpEngine {
             if (bits & (1u << 6)) {
                 frequency[i] = ratio;
             } else {
-                const u64 scaled = (static_cast<u64>(f) * ratio) >> (bits & 63u);
+                const u64 scaled = wide(f, ratio) >> (bits & 63u);
                 frequency[i] = scaled > kHalfCycle ? kHalfCycle : static_cast<u32>(scaled);
             }
             const Scale scaling = rate_scaling(note_, (bits >> 7) & 7u);

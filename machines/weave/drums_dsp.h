@@ -35,7 +35,7 @@ inline Reciprocal inverse(u32 x) {
     Reciprocal r;
     if (x == 0) x = 1;
     r.value = x;
-    r.shift = static_cast<u32>(__builtin_clz(x));
+    r.shift = static_cast<u32>(clz32(x));
     const u32 normal = x << r.shift;
     const i32 d = static_cast<i32>(normal >> 1);  // Q31
     const i32 z = static_cast<i32>(kBassDrumInverse[(normal >> 23) & 255]) << 15;  // Q31
@@ -93,21 +93,21 @@ inline i32 tan_dirty(u32 f) {
 }
 // FAST, per chunk: g in Q28 (at most 4.58).
 inline i32 tan_fast(u32 f) {
-    const u64 x = f >> 1, x2 = (x * x) >> 31;               // Q31
-    u64 t = 2713358080u + ((14975312896ull * x2) >> 31);     // 3.260e-1 pi^3 + 1.823e-1 pi^5 f^2, Q28
-    t = 843314880u + ((t * x2) >> 31);                        // pi + f^2 (...), Q28
-    return static_cast<i32>((t * x) >> 31);
+    const u32 x = f >> 1, x2 = static_cast<u32>(wide(x, x) >> 31);  // Q31
+    u64 t = 2713358080u + (wide(14975312896ull, x2) >> 31);           // 3.260e-1 pi^3 + 1.823e-1 pi^5 f^2, Q28
+    t = 843314880u + (wide(t, x2) >> 31);                              // pi + f^2 (...), Q28
+    return static_cast<i32>(wide(t, x) >> 31);
 }
 // ACCURATE, per chunk: g in Q28, f at most 0.4.
 inline i32 tan_accurate(u32 f) {
-    const u64 x = f >> 1, x2 = (x * x) >> 31;  // Q31
-    u64 t = 46974251008ull;                     // Horner from 9.5168091e-3 pi^11, Q24
-    t = 1450592256u + ((t * x2) >> 31);         // 2.900525e-3 pi^9
-    t = 2704576256u + ((t * x2) >> 31);         // 5.33740603e-2 pi^7
-    t = 684857728u + ((t * x2) >> 31);          // 1.333923995e-1 pi^5
-    t = 173398656u + ((t * x2) >> 31);          // 3.333314036e-1 pi^3
-    t = 52707180u + ((t * x2) >> 31);           // pi
-    return static_cast<i32>(((t * x) >> 31) << 4);
+    const u32 x = f >> 1, x2 = static_cast<u32>(wide(x, x) >> 31);  // Q31
+    u64 t = 46974251008ull;                                            // Horner from 9.5168091e-3 pi^11, Q24
+    t = 1450592256u + (wide(t, x2) >> 31);                             // 2.900525e-3 pi^9
+    t = 2704576256u + (wide(t, x2) >> 31);                             // 5.33740603e-2 pi^7
+    t = 684857728u + (wide(t, x2) >> 31);                              // 1.333923995e-1 pi^5
+    t = 173398656u + (wide(t, x2) >> 31);                              // 3.333314036e-1 pi^3
+    t = 52707180u + (wide(t, x2) >> 31);                               // pi
+    return static_cast<i32>((wide(t, x) >> 31) << 4);
 }
 
 // The scale of a filter's coefficients: they are stored as Q31 fractions of
@@ -139,7 +139,7 @@ struct Svf {
         g = g28 * (8 >> k);
         rg = (k == 0 ? r30 * 2 : r30 >> (k - 1)) + g;
         // 1 + r g + g^2 = 1 + g (r + g), from the stored values: Q(62 - 2k).
-        const u64 d = (static_cast<u64>(1) << (62 - 2 * k)) + static_cast<u64>(g) * static_cast<u64>(rg);
+        const u64 d = (static_cast<u64>(1) << (62 - 2 * k)) + wide(static_cast<u32>(g), static_cast<u32>(rg));
         h = inverse_q31(d, 62 - 2 * static_cast<int>(k));
     }
     i32 high_pass_of(i32 in) const {

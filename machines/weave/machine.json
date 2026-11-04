@@ -4,6 +4,7 @@
   "kind": "synth",
   "description": "After Mutable Instruments Plaits: its macro-oscillator models in fixed point.",
   "sources": [
+    "core.cpp",
     "tables.cpp"
   ]
 }

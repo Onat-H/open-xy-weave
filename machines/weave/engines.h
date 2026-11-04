@@ -157,7 +157,7 @@ class WaveshapingEngine {
         const i32 shape_amount = distance >= kOne30 ? kOne31 : distance * 2;  // |harmonics - 0.5| 2
         const i32 shape_attenuation = tame(f0, slope, kTame16);
         const i32 folder_richness = (3 << 16) + mul(mul(shape_amount, shape_attenuation), 5 << 16);
-        const i32 folder_attenuation = tame(f0, static_cast<i32>((static_cast<i64>(slope) * folder_richness) >> 16), kTame12);
+        const i32 folder_attenuation = tame(f0, static_cast<i32>(wide(slope, folder_richness) >> 16), kTame12);
         shape_target_ = kOne30 + mul(c.harmonics - kOne30, shape_attenuation);
         wavefolder_gain_target_ = 64424509 + mul(mul(c.timbre, folder_attenuation), 987842478);  // 0.03 + 0.46 t a
         const i32 overtone = c.timbre + mul(c.timbre, kOne31 - c.timbre);  // t (2 - t)
@@ -205,10 +205,11 @@ class WaveshapingEngine {
     static const i32 kTame16 = 139810;  // order 16: 32 / 15
     static const i32 kTame12 = 142988;  // order 12: 24 / 11
     static i32 tame(u32 f0, i32 harmonics, i32 scale) {
-        const i64 f = static_cast<i64>(f0 > kMaxFrequency ? kMaxFrequency : f0);
-        const i64 product = (f * harmonics) >> 16;  // f0 h, Q32
+        const i32 f = static_cast<i32>(f0 > kMaxFrequency ? kMaxFrequency : f0);
+        const i64 product = wide(f, harmonics) >> 16;  // f0 h, Q32
         if (product >= (static_cast<i64>(1) << 31)) return 0;
-        const i64 amount = (((static_cast<i64>(1) << 31) - product) * scale) >> 17;  // (0.5 - f0 h) * scale, Q31
+        // (0.5 - f0 h) * scale, Q31; f0 h is never negative.
+        const i64 amount = static_cast<i64>(wide(static_cast<u32>((static_cast<i64>(1) << 31) - product), static_cast<u32>(scale)) >> 17);
         const i32 a = amount >= kOne31 ? kOne31 : static_cast<i32>(amount);
         return mul(mul(a, a), a);
     }

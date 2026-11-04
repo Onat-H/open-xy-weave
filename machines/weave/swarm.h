@@ -44,8 +44,8 @@ class GrainEnvelope {
             from_ += interval_;  // the previous target
             interval_ = static_cast<i32>(float_word(random.word()) >> 1) - from_;
             // fm *= 0.8 + 0.2 GetFloat(), Q32.
-            const u32 factor = 3435973837u + static_cast<u32>((static_cast<u64>(float_word(random.word())) * 858993459u) >> 32);
-            fm_ = static_cast<u32>((static_cast<u64>(fm_) * factor) >> 32);
+            const u32 factor = 3435973837u + static_cast<u32>(wide(float_word(random.word()), 858993459u) >> 32);
+            fm_ = static_cast<u32>(wide(fm_, factor) >> 32);
         }
     }
 
@@ -187,7 +187,7 @@ class FastSine {
     static void normalize(i32& x, i32& y) {
         const u32 norm = static_cast<u32>(mul(x, x)) + static_cast<u32>(mul(y, y));  // Q27
         if ((norm > (1u << 26) && norm < (1u << 28)) || norm < (1u << 20)) return;  // the circle never stops
-        const i32 top = 31 - __builtin_clz(norm);                                    // norm in 2^(top - 27) [1, 2)
+        const i32 top = 31 - clz32(norm);                                    // norm in 2^(top - 27) [1, 2)
         const u32 mantissa = norm << (31 - top);                                     // Q31 of 1..2
         const u32 bits = (static_cast<u32>(top - 27 + 127) << 23) | ((mantissa >> 8) & 0x7fffffu);
         const u32 i = 0x5f3759dfu - (bits >> 1);

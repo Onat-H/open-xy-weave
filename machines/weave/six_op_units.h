@@ -60,11 +60,11 @@ inline i32 amplitude(const Scale& s) {
 // about 2^-24 octave; a note's start only.
 inline i32 note_of(u32 frequency) {
     if (frequency == 0) frequency = 1;
-    const u32 shift = static_cast<u32>(__builtin_clz(frequency));
+    const u32 shift = static_cast<u32>(clz32(frequency));
     u32 x = frequency << shift;  // 1..2, Q31
     i32 log2 = static_cast<i32>(31 - shift) << 24;
     for (i32 bit = 1 << 23; bit; bit >>= 1) {
-        const u64 square = static_cast<u64>(x) * x;  // Q62
+        const u64 square = wide(x, x);  // Q62
         if (square >> 63) {
             x = static_cast<u32>(square >> 32);
             log2 += bit;
@@ -80,8 +80,8 @@ inline i32 note_of(u32 frequency) {
 // Pow2Fast<1>, with its 0.33333: how much faster the envelopes of higher
 // notes run.
 inline Scale rate_scaling(i32 note, u32 scaling) {
-    const i32 third = static_cast<i32>((static_cast<i64>(note) * 1431641472) >> 24);  // note * 0.33333, Q24
-    const i64 x = (static_cast<i64>(third - (7 << 24)) * static_cast<i32>(scaling)) >> 5;
+    const i32 third = static_cast<i32>(wide(note, 1431641472) >> 24);  // note * 0.33333, Q24
+    const i64 x = wide(third - (7 << 24), static_cast<i32>(scaling)) >> 5;
     return pow2_linear(static_cast<i32>(x));
 }
 
@@ -124,10 +124,10 @@ inline u32 exp2_times(u32 f, i32 octaves) {
     const u32 fine = (fraction >> 8) & 0xffu, weight = fraction & 0xffu;
     const i32 low = kExp2Fine[fine], high = kExp2Fine[fine + 1];
     const i32 fine_ratio = low + static_cast<i32>((static_cast<u32>(high - low) * weight) >> 8);
-    const u64 mantissa = static_cast<u64>(mul(kExp2[fraction >> 16], fine_ratio)) * 2;  // 1..2, Q30
+    const u32 mantissa = static_cast<u32>(mul(kExp2[fraction >> 16], fine_ratio)) * 2;  // 1..2, Q30
     const i32 shift = 30 - (octaves >> 24);
     if (shift <= 0) return 0xffffffffu;
-    const u64 product = (static_cast<u64>(f) * mantissa) >> (shift >= 63 ? 63 : shift);
+    const u64 product = wide(f, mantissa) >> (shift >= 63 ? 63 : shift);
     return product > 0xffffffffu ? 0xffffffffu : static_cast<u32>(product);
 }
 

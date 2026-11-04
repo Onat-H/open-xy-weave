@@ -7,6 +7,7 @@
 //   c++ -std=c++11 -O2 -I../open-xy/sdk/include -Imachines/weave \
 //       tools/reference/timing.cpp -o local/timing && local/timing [model...]
 #include "engine.cpp"
+#include "core.cpp"
 #include "tables.cpp"
 #include <chrono>
 #include <cstdio>

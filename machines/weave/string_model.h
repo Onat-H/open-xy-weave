@@ -143,7 +143,7 @@ class StringEngine {
         const u32 period = physical::period(f0);
         const u32 delay = clampu(period, 4u << 21, 1020u << 21);
         // Linear upsampling, Q30 phases: only while the period overflows the line.
-        u32 src_ratio = static_cast<u32>((static_cast<physical::u64>(delay) * f0) >> 23);  // delay f0
+        u32 src_ratio = static_cast<u32>(wide(delay, f0) >> 23);  // delay f0
         if (src_ratio >= 1073634432u) {  // 0.9999
             src_phase_ = kOne30;
             src_ratio = kOne30;

@@ -27,7 +27,7 @@ inline i32 soft_clip(i32 x) {
 // for x in Qqx and the result in Qqy, and must be at least x's leading
 // zeros: callers bound x.
 inline i32 inverse(u32 x, u32 bits) {
-    const u32 zeros = static_cast<u32>(__builtin_clz(x));
+    const u32 zeros = static_cast<u32>(clz32(x));
     const u32 m = x << zeros;  // 2^31..2^32 - 1
     return lerp30(kVcfReciprocal, (m >> 23) & 0xffu, (m >> 7) & 0xffffu) >> (bits - zeros);
 }

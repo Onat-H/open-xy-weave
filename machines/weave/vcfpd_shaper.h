@@ -33,7 +33,7 @@ inline Transposition transposition24(i32 semitones) {
 // product, instead of drifting past them by an LSB (transpose halves f
 // first). One 64-bit product a chunk.
 inline u32 transpose_exact(u32 f, const Transposition& t) {
-    const i64 product = static_cast<i64>(f) * t.mantissa;  // f ratio 2^(31 - shift)
+    const i64 product = static_cast<i64>(wide(f, static_cast<u32>(t.mantissa)));  // f ratio 2^(31 - shift)
     const i32 down = 31 - t.shift;                          // 20..41 within +-127 semitones
     if (down <= 0) return kMaxFrequency;
     if (down >= 63) return 0;

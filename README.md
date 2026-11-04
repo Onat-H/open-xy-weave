@@ -85,6 +85,8 @@ Keep the [SDK](https://github.com/etcetc000/open-xy) beside this repository as
 python ../open-xy/sdk.py test --machine machines/weave --cxx clang++
 python ../open-xy/sdk.py preview --machine machines/weave --out ../previews/weave-001
 python ../open-xy/tools/serve_harness.py --preview ../previews/weave-001
+python ../open-xy/sdk.py toolchain fetch    # once: the SDK's pinned Blackfin compiler
+python ../open-xy/sdk.py compile --machine machines/weave --out ../open-xy/local/weave-compile-001
 ```
 
 On macOS, `--cxx "$(brew --prefix llvm)/bin/clang++"` (Homebrew `llvm` and `lld`).
@@ -100,6 +102,15 @@ the pull arcs, the frame per model, the warp and which output is heard.
 `tools/tables_<group>.py` adds those of its engines (chords, speech, noise,
 physical, drums, vcfpd, six_op, terrain_chip). `tools/reference/timing.cpp`
 times one voice block per model on the host (see its header).
+
+`compile` builds and links the OP-XY module, without firmware or a device. It
+links no libgcc helpers (the SDK's macOS toolchain has none): Weave counts
+leading zeros with `fixed.h`'s `clz32` (the Blackfin's SIGNBITS) and takes
+64-bit products with `wide()` (the Q31 multiply's high word beside a 32-bit
+low word), never `__builtin_clz`, a product of two 64-bit operands or a
+64-bit shift by a variable count. `core.cpp` holds the engines' calls once:
+the voice and the screen both run engines, and the SDK's linker refuses a
+function that two objects define.
 
 ### Comparison with upstream Plaits
 
@@ -261,6 +272,8 @@ sensitive; those are classified narrowly, each with its own measure:
     for short strings, and rounding that feeds its error back.
   - **dust** keeps Plaits' 16 KB diffuser buffer; it rests while its amount
     is 0.
+  - **snare**'s synthetic one-poles run at Q26: their state reaches 10 times
+    the input near Nyquist, where Plaits' floats need no headroom.
   - **speech** decodes its word banks when the tables are generated. It
     leaves out two trigger paths Plaits' Voice never reaches, and scans the
     vowels where Plaits reads past its phoneme table.
@@ -295,7 +308,11 @@ readout can say; it is still pending.
 
 Memory: a voice is 16.7 KB, the largest engine's (dust's diffuser buffer,
 as in Plaits), so 28 pooled voices take about 470 KB of the 2032 KB that all
-installed machines share.
+installed machines share. The compiled module holds 717 KiB of it: 233 KiB
+of code and tables, 484 KiB of state. The audio callback's deepest path takes
+about 1.6 KB of stack (dust's render below the engine call); the compile
+report's 472 bytes leaves out the engines the call reaches through a
+register.
 
 ## Hardware and publication
 

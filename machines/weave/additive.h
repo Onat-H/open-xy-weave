@@ -120,7 +120,7 @@ class AdditiveEngine {
         // group's own scale, and the drives keep at least 16 bits: below
         // that the group is scaled up as a whole. Its normalized shape is
         // the same, and the one-pole settles at most 1.5 times faster.
-        const u32 sv = largest ? static_cast<u32>(__builtin_clz(static_cast<u32>(largest))) - 1 : 0;
+        const u32 sv = largest ? static_cast<u32>(clz32(static_cast<u32>(largest))) - 1 : 0;
         i32 scaled[24];
         i32 top = 0;
         for (unsigned i = 0; i < count; ++i) {
@@ -128,7 +128,7 @@ class AdditiveEngine {
             scaled[i] = mul(mul(u2, u2), 1099511628);  // times 2^(4 sv)
             top = maximum(top, scaled[i]);
         }
-        const i32 room = top ? 15 - static_cast<i32>(__builtin_clz(static_cast<u32>(top))) : 0;  // top keeps 2^16
+        const i32 room = top ? 15 - static_cast<i32>(clz32(static_cast<u32>(top))) : 0;  // top keeps 2^16
         const i32 shift = minimum(static_cast<i32>(4 * sv), maximum(room, 0));
         bool changed = false;
         for (unsigned i = 0; i < count; ++i) {

@@ -6,11 +6,14 @@ comparison with upstream Plaits (`tools/reference/build.py`), which must pass
 after every DSP change. `machines/weave/tables.h`, `tables.cpp` and
 `panel.svg.fragment` are generated: edit `tools/tables.py`, the engines'
 `tools/tables_<group>.py` or `tools/panel.py`, not their output. All 24 of
-Plaits' models are in `core.h`; each engine says in its header comment what it
+Plaits' models are in `core.h`, their calls in `core.cpp`; each engine says in its header comment what it
 ports and keeps its helpers in its group's namespace (`weave::chords` ...). On the loom each element keeps the grey of the header column
 whose control moves it (README, Screen). Read README.md and use the [Open-XY SDK](https://github.com/etcetc000/open-xy)
 on `staging`, normally checked out beside this repository as `../open-xy`.
 Adjust that path if the user already has the SDK elsewhere.
+The OP-XY build links no libgcc helpers: use `fixed.h`'s `clz32` and `wide()`
+instead of `__builtin_clz` or 64-bit products, and check DSP changes with
+`sdk.py compile` (README, Develop) besides the host tests.
 
 1. Read the [machine API](https://github.com/etcetc000/open-xy/blob/staging/docs/api.md),
    follow the [UX conventions](https://github.com/etcetc000/open-xy/blob/staging/docs/ux.md)

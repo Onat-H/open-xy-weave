@@ -110,10 +110,10 @@ class ModalEngine {
         excitation_.set(physical::tan_of(cutoff, ratio), 1431655765u);    // 1 / 1.5
         i32 gx = 0;
         if (trigger) {
-            const u32 c2 = static_cast<u32>((static_cast<physical::u64>(cutoff) * cutoff) >> 32);
-            const Transposition t = transposition(static_cast<i32>((static_cast<physical::u64>(c2) * 24) >> 16));  // 24 cutoff^2 semitones, below an octave
+            const u32 c2 = static_cast<u32>(wide(cutoff, cutoff) >> 32);
+            const Transposition t = transposition(static_cast<i32>(wide(c2, 24u) >> 16));  // 24 cutoff^2 semitones, below an octave
             const i32 height = mul(amplitude_, t.mantissa);  // amplitude 2^(...), Q30
-            gx = static_cast<i32>((static_cast<__INT64_TYPE__>(height) * ratio) >> 27);
+            gx = static_cast<i32>(wide(height, ratio) >> 27);
         }
         temp[0] = trigger ? excitation_.low_pass_impulse(gx) : excitation_.low_pass(0);
         for (unsigned i = 1; i < kChunk; ++i) temp[i] = excitation_.low_pass(0);
@@ -136,13 +136,13 @@ class ModalEngine {
         const i32 decay = stiffness < 0 ? 1997159793 : 2104533975;  // 0.93, 0.98
         // NthHarmonicCompensation(3, stiffness): f0 / (1 + s + s decay).
         const u32 third = (1u << 29) + static_cast<u32>(stiffness) + static_cast<u32>(mul(stiffness, decay));  // Q29, 0.88..4.96
-        const unsigned third_shift = static_cast<unsigned>(__builtin_clz(third));
-        const u32 f = static_cast<u32>((static_cast<physical::u64>(f0) * static_cast<u32>(physical::inverse(third << third_shift))) >> (32 - third_shift));
+        const unsigned third_shift = static_cast<unsigned>(clz32(third));
+        const u32 f = static_cast<u32>(wide(f0, static_cast<u32>(physical::inverse(third << third_shift))) >> (32 - third_shift));
         // q = 500 q_sqrt^2 as a mantissa and an exponent: q_m / 2^32 times 2^q_e.
-        u32 q_m = static_cast<u32>((static_cast<physical::u64>(q_sqrt_.mantissa) * static_cast<u32>(q_sqrt_.mantissa)) >> 30);  // Q32
-        q_m = static_cast<u32>((static_cast<physical::u64>(q_m) * 4194304000u) >> 32);  // 500 / 512
+        u32 q_m = static_cast<u32>(wide(static_cast<u32>(q_sqrt_.mantissa), static_cast<u32>(q_sqrt_.mantissa)) >> 30);  // Q32
+        q_m = static_cast<u32>(wide(q_m, 4194304000u) >> 32);  // 500 / 512
         i32 q_e = 2 * q_sqrt_.shift + 9;
-        const unsigned q_shift = static_cast<unsigned>(__builtin_clz(q_m));
+        const unsigned q_shift = static_cast<unsigned>(clz32(q_m));
         q_m <<= q_shift;
         q_e -= static_cast<i32>(q_shift);
         // brightness (1 - 0.3 structure) (1 - 0.3 damping): q_loss = b (2 - b) 0.85 + 0.15.
@@ -152,25 +152,28 @@ class ModalEngine {
         __INT64_TYPE__ stretch = 1 << 29;  // the stretch factor, Q29
         for (unsigned k = 0; k < kModes; ++k) {
             // (k + 1) f0 times the stretch, below 0.499; Q32.
-            const physical::u64 partial = ((static_cast<physical::u64>(f) * static_cast<u32>(stretch >> 3)) >> 26) * (k + 1);
+            const physical::u64 partial = wide(wide(f, static_cast<u32>(stretch >> 3)) >> 26, k + 1);
             const u32 mode_f = partial >= 2143188736u ? 2143188736u : static_cast<u32>(partial);
             if (ringing_[k / kBatch]) {
                 gain_[k] = mul(kModalAmplitude[k], mode_f ? static_cast<i32>(0x80000000u - mode_f) : kOne31) >> 1;  // (1 - 2 f), Q30
                 // r = 1 / (1 + f q), Q31; it sets only the decay, whose
                 // precision needs no more than a coarse reciprocal.
                 const i32 down = 32 - q_e;
-                const physical::u64 fq = down >= 64 ? 0 : (static_cast<physical::u64>(mode_f) * q_m) >> down;  // Q32
+                const physical::u64 fq = down >= 64 ? 0 : wide(mode_f, q_m) >> down;  // Q32
                 const physical::u64 resonance = (static_cast<physical::u64>(1) << 32) + fq;
-                const unsigned r_shift = static_cast<unsigned>(clz64(resonance));  // 10..31
-                const u32 z = static_cast<u32>(physical::inverse(static_cast<u32>((resonance << r_shift) >> 32), true));
-                const physical::u64 r = r_shift >= 30 ? static_cast<physical::u64>(z) << (r_shift - 30) : z >> (30 - r_shift);
+                // Normalised from its two words: no 64-bit shift by a variable count.
+                const u32 high = static_cast<u32>(resonance >> 32), low = static_cast<u32>(resonance);
+                const unsigned r_shift = static_cast<unsigned>(clz32(high));  // 10..31
+                const u32 top = r_shift ? (high << r_shift) | (low >> (32 - r_shift)) : high;
+                const u32 z = static_cast<u32>(physical::inverse(top, true));
+                const physical::u64 r = r_shift == 31 ? static_cast<physical::u64>(z) << 1 : z >> (30 - r_shift);
                 modes_[k].set(physical::tan_of(mode_f, physical::tan_fast_ratio(mode_f)), r);
             }
             // The next mode.
             stretch += stiffness;
             stiffness = mul(stiffness, decay);
-            q_m = static_cast<u32>((static_cast<physical::u64>(q_m) * static_cast<u32>(q_loss)) >> 31);
-            const unsigned shift = static_cast<unsigned>(__builtin_clz(q_m));
+            q_m = static_cast<u32>(wide(q_m, static_cast<u32>(q_loss)) >> 31);
+            const unsigned shift = static_cast<unsigned>(clz32(q_m));
             q_m <<= shift;
             q_e -= static_cast<i32>(shift);
         }

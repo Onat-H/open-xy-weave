@@ -48,8 +48,8 @@ class SamSynth {
             const i32 f1 = kFrequency[index][i] * 65536, f2 = kFrequency[index + 1][i] * 65536;
             const u32 f = static_cast<u32>(f1 + mul(f2 - f1, fraction));  // Q16
             // f 8 shift Hz as a Q32 increment: f shift 8 2^32 / 44100.
-            const i64 hz = (static_cast<i64>(f) * shift) >> 20;  // f shift, Q24
-            formant_frequency_[i] = static_cast<u32>((hz * 199457892) >> 32);  // times 8 2^32 / 44100 (Q8)
+            const u64 hz = wide(f, shift) >> 20;  // f shift, Q24
+            formant_frequency_[i] = static_cast<u32>(wide(hz, 199457892u) >> 32);  // times 8 2^32 / 44100 (Q8)
             const i32 a1 = kLevel[kAmplitude[index][i]], a2 = kLevel[kAmplitude[index + 1][i]];
             formant_amplitude_[i] = a1 + mul(a2 - a1, fraction);
         }

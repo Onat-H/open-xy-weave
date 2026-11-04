@@ -36,15 +36,15 @@ inline i32 inverse(u32 normal, bool coarse = false) {
 // num / den in Q31 for num <= den (any common format), saturating at 1.
 inline i32 fraction(u32 num, u32 den) {
     if (num >= den) return kOne31;
-    const unsigned shift = static_cast<unsigned>(__builtin_clz(den));
-    const u64 q = (static_cast<u64>(num << shift) * static_cast<u32>(inverse(den << shift))) >> 30;
+    const unsigned shift = static_cast<unsigned>(clz32(den));
+    const u64 q = wide(num << shift, static_cast<u32>(inverse(den << shift))) >> 30;
     return q >= static_cast<u64>(kOne31) ? kOne31 : static_cast<i32>(q);
 }
 
 // 1 / f in samples for a Q32 frequency f, Q21, saturating at 2^32 - 1.
 inline u32 period(u32 f) {
     if (f == 0) f = 1;
-    const unsigned shift = static_cast<unsigned>(__builtin_clz(f));
+    const unsigned shift = static_cast<unsigned>(clz32(f));
     const u64 p = (static_cast<u64>(inverse(f << shift)) << shift) >> 8;  // 2^(shift + 1) / 2d samples
     return p > 0xffffffffu ? 0xffffffffu : static_cast<u32>(p);
 }
@@ -54,7 +54,7 @@ inline u32 period(u32 f) {
 // transpose(), may start from above Plaits' maximum frequency.
 inline u32 cutoff(u32 f, const Transposition& t, u32 limit) {
     const i32 down = 31 - t.shift;
-    const u64 product = static_cast<u64>(f) * static_cast<u32>(t.mantissa);  // f 2^fraction / 2, Q63
+    const u64 product = wide(f, static_cast<u32>(t.mantissa));  // f 2^fraction / 2, Q63
     if (down <= 0) return product ? limit : 0;  // beyond 2^30: saturated whenever f is not 0
     const u64 scaled = down >= 64 ? 0 : product >> down;
     return scaled > limit ? limit : static_cast<u32>(scaled);
@@ -63,17 +63,17 @@ inline u32 cutoff(u32 f, const Transposition& t, u32 limit) {
 // stmlib's OnePole::tan, FREQUENCY_FAST, over f: pi + f^2 (a + b f^2), its
 // coefficients fitted for 16 Hz to 16 kHz, Q25; f Q32 below 0.5.
 inline i32 tan_fast_ratio(u32 f) {
-    const u64 f2 = (static_cast<u64>(f) * f) >> 32;                                         // Q32
-    const i32 inner = 339169760 + static_cast<i32>((static_cast<u64>(1871914112) * f2) >> 32);  // 10.108 + 55.787 f^2
-    return 105414360 + static_cast<i32>((static_cast<u64>(inner) * f2) >> 32);
+    const u32 f2 = static_cast<u32>(wide(f, f) >> 32);                            // Q32
+    const i32 inner = 339169760 + static_cast<i32>(wide(f2, 1871914112u) >> 32);  // 10.108 + 55.787 f^2
+    return 105414360 + static_cast<i32>(wide(static_cast<u32>(inner), f2) >> 32);
 }
 // FREQUENCY_DIRTY, for frequencies below 8 kHz: pi + 11.584 f^2, Q25.
 inline i32 tan_dirty_ratio(u32 f) {
-    const u64 f2 = (static_cast<u64>(f) * f) >> 32;
-    return 105414360 + static_cast<i32>((static_cast<u64>(388692704) * f2) >> 32);
+    const u32 f2 = static_cast<u32>(wide(f, f) >> 32);
+    return 105414360 + static_cast<i32>(wide(f2, 388692704u) >> 32);
 }
 // tan(pi f) as f times one of the ratios above, Q28 (up to 4.6 at 0.4999).
-inline i32 tan_of(u32 f, i32 ratio) { return static_cast<i32>((static_cast<u64>(ratio) * f) >> 29); }
+inline i32 tan_of(u32 f, i32 ratio) { return static_cast<i32>(wide(static_cast<u32>(ratio), f) >> 29); }
 
 // stmlib's Svf in the form v = g hp, with h = 1 / (1 + r g + g^2):
 //   v = g h (in - s2) - (1 - h) s1,  bp = s1 + v,  s1 = bp + v,
@@ -94,12 +94,12 @@ struct Svf {
     void set(i32 tan28, u64 r31) {
         g = tan28;
         const u64 sum = (static_cast<u64>(tan28) << 3) + r31;                        // g + r, Q31
-        const u64 d = (static_cast<u64>(1) << 59) + static_cast<u64>(tan28) * sum;  // 1 + g (g + r), Q59
+        const u64 d = (static_cast<u64>(1) << 59) + wide(sum, static_cast<u32>(tan28));  // 1 + g (g + r), Q59
         const unsigned shift = static_cast<unsigned>(clz64(d));          // 0..4
         const i32 z = inverse(static_cast<u32>((d << shift) >> 32));              // 1 / d = z 2^(shift - 4)
         h = shift < 3 ? z >> (3 - shift) : shift == 3 ? z : z >= kOne30 ? kOne31 : z * 2;
         c1 = static_cast<i32>(0x80000000u - static_cast<u32>(h));
-        gh = static_cast<i32>((static_cast<__INT64_TYPE__>(tan28) * h) >> 28);
+        gh = static_cast<i32>(wide(tan28, h) >> 28);
     }
     // mul() rounds down: in v the two products' biases cancel, and g bp,
     // which s2 accumulates, gains half a step back. Otherwise s2 would drift

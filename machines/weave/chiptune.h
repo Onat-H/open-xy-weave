@@ -365,9 +365,9 @@ class ChiptuneEngine {
         }
         if (want_out) {
             // f0 times the note's ratio and octave, beyond 1.0 saturated.
-            const i64 note = (static_cast<i64>(f0) * note_.mantissa) >> (31 - note_.shift);
+            const i64 note = static_cast<i64>(wide(f0, static_cast<u32>(note_.mantissa)) >> (31 - note_.shift));
             const i64 capped = note > 0xffffffffLL ? 0x100000000LL : note;
-            const i64 slave = (capped * sync_) >> 28;
+            const i64 slave = static_cast<i64>(wide(static_cast<u64>(capped), static_cast<u32>(sync_)) >> 28);
             voice_.render(note > kMaxFrequency ? kMaxFrequency : static_cast<u32>(note),
                           slave > kMaxFrequency ? kMaxFrequency : static_cast<u32>(slave), out);
             if (!envelope_)

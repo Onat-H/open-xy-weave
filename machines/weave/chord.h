@@ -90,7 +90,7 @@ class ChordEngine {
 
     // f * 1.004, Q32; the oscillator holds it at Plaits' maximum frequency.
     static u32 detune(u32 f) {
-        return f >= kMaxFrequency ? kMaxFrequency : static_cast<u32>((static_cast<i64>(f) * kDetune) >> 31);
+        return f >= kMaxFrequency ? kMaxFrequency : static_cast<u32>(wide(f, kDetune) >> 31);
     }
 
     chords::StringSynthOscillator divide_down_[chords::kVoices];

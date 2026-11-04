@@ -17,7 +17,7 @@ struct Svf {
         lp = bp = 0;
     }
     // cutoff Q32, at most kSvfLimit.
-    void set(u32 cutoff) { f = static_cast<i32>((static_cast<i64>(cutoff) * 3373259426u) >> 30); }  // pi cutoff, Q31
+    void set(u32 cutoff) { f = static_cast<i32>(wide(cutoff, 3373259426u) >> 30); }  // pi cutoff, Q31
     i32 process(i32 in) {
         lp += mul(f, bp);
         bp += mul(f, in - bp - lp);  // the high-pass: in less the damped band-pass and the low-pass

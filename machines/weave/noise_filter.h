@@ -24,10 +24,10 @@ struct SvfCoefficients {
 // g in Q28 (below 8), r in Q25 (below 64): one reciprocal, without a division.
 inline SvfCoefficients svf_coefficients(i32 g28, u32 r25) {
     SvfCoefficients c;
-    const u64 gg = static_cast<u64>(static_cast<u32>(g28));
-    const u64 d = (1ull << 53) + static_cast<u64>(r25) * gg + ((gg * gg) >> 3);  // 1 + r g + g^2, Q53
+    const u32 gg = static_cast<u32>(g28);
+    const u64 d = (1ull << 53) + wide(r25, gg) + (wide(gg, gg) >> 3);  // 1 + r g + g^2, Q53
     const u32 high = static_cast<u32>(d >> 32), low = static_cast<u32>(d);       // high from 2^21
-    const u32 s = static_cast<u32>(__builtin_clz(high));                         // at most 10
+    const u32 s = static_cast<u32>(clz32(high));                         // at most 10
     const u32 top = s ? (high << s) | (low >> (32 - s)) : high;                  // d's top 32 bits
     const i32 h = inverse(top).scale >> (10 - s);                                // Q31
     c.G = mul(g28, h) * 8;

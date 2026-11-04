@@ -4,7 +4,8 @@
 // from the left post to rest, a fabric row per note, reduced motion, the pull
 // arcs counting Timbre and the frame showing the model.
 #include "../display.cpp"
-#include "../tables.cpp"  // machine.json links it; host tests include their sources
+#include "../core.cpp"    // machine.json links them; host tests include their sources
+#include "../tables.cpp"
 #include <cstdio>
 
 namespace {

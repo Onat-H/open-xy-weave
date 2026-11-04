@@ -4,7 +4,8 @@
 // promises on its own: the declared peak, tuning, silence-free output, no
 // DC, deterministic restarts and model changes, at every control corner.
 #include "../engine.cpp"
-#include "../tables.cpp"  // machine.json links it; host tests include their sources
+#include "../core.cpp"    // machine.json links them; host tests include their sources
+#include "../tables.cpp"
 #include <cmath>
 #include <cstdio>
 

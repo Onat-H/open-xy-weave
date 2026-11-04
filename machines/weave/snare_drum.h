@@ -82,10 +82,10 @@ class AnalogSnareDrum {
             f0_ = f0;
             static const u32 kRatios[kModes] = {536870912u, 1073741824u, 1707249500u, 2233382994u, 3017214525u};  // 1, 2, 3.18, 4.16, 5.62, Q29
             for (int i = 0; i < kModes; ++i) {
-                const u64 product = (static_cast<u64>(f0) * kRatios[i]) >> 29;
+                const u64 product = wide(f0, kRatios[i]) >> 29;
                 const u32 f = product >= kMaxMode ? kMaxMode : static_cast<u32>(product);
                 // Resonance 1 + f q (q / 4 above the first mode), Q40.
-                const u64 resonance = (static_cast<u64>(1) << 40) + static_cast<u64>(f) * (i == 0 ? q_ : q_ >> 2);
+                const u64 resonance = (static_cast<u64>(1) << 40) + wide(f, i == 0 ? q_ : q_ >> 2);
                 resonator_[i].set(tan_fast(f), inverse_q31(resonance, 40) >> 1);
             }
             const u32 f_noise = f0 >= kMaxMode >> 4 ? kMaxMode : f0 << 4;  // min(16 f0, 0.499)
@@ -195,7 +195,7 @@ class SyntheticSnareDrum {
         drum_level_ = square_root(kOne31 - s);
         snare_level_ = square_root(s);
         // (0.04 + 0.03 decay) 44100 samples.
-        hold_ = 1764 + static_cast<int>((static_cast<u64>(decay) * 1323u) >> 31);
+        hold_ = 1764 + static_cast<int>(wide(static_cast<u32>(decay), 1323u) >> 31);
         level_ = 644245094 + mul(accent, 1503238554);  // 0.3 + 0.7 accent
     }
 
@@ -248,15 +248,17 @@ class SyntheticSnareDrum {
 
             i32 drum = -107374182 + mul(distorted_sine(phase_[0]), 1288490189) + mul(distorted_sine(phase_[1]), 536870912);  // Q30
             drum = mul(mul(drum, drum_amplitude_), drum_level_) >> 1;  // Q29
-            drum = drum_lp_.low_pass(drum);
+            // A one-pole's state reaches (1 + 2 g) times its input's peak, 10
+            // times near Nyquist (g 4.6): both run at Q26.
+            drum = drum_lp_.low_pass(drum >> 3);
 
             // GetFloat(), Q28, filtered at half scale: the resonant low-pass
-            // overshoots 1, and the high-pass's g (up to 4.6) needs room.
+            // overshoots 1.
             const i32 noise = static_cast<i32>(random.word() >> 5);
-            i32 snare = snare_hp_.high_pass(snare_lp_.low_pass(noise)) * 2;
+            i32 snare = snare_hp_.high_pass(snare_lp_.low_pass(noise) >> 2) * 8;
             // (snare + 0.1) (amplitude + fm) level, Q27.
             snare = mul(mul(snare + 26843546, (snare_amplitude_ >> 1) + (fm_ >> 1)), snare_level_);
-            out[i] = clamp(snare + (drum >> 2), -(1 << 29), 1 << 29) * 4;
+            out[i] = clamp(snare + drum * 2, -(1 << 29), 1 << 29) * 4;
         }
     }
 
@@ -273,7 +275,7 @@ class SyntheticSnareDrum {
     i32 phase_[2];  // Q29, signed: the coupling reflects them below zero
     i32 drum_amplitude_, snare_amplitude_, fm_;  // Q31
     int hold_counter_;
-    OnePole drum_lp_, snare_hp_;  // Q29, Q28
+    OnePole drum_lp_, snare_hp_;  // Q26
     Svf snare_lp_;                // Q28
     i32 snappy_;
     u32 f0_;

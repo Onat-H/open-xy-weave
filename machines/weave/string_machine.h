@@ -70,7 +70,7 @@ class StringMachineEngine {
         // The filters: 2.2 f0 (Plaits' f0, 0.998 times the note) up by the
         // opening, the second 1.5 times higher; both held at 0.158.
         const u32 root = f0 > 0x7fffffffu ? 0x7fffffffu : f0;
-        const i64 base = (static_cast<i64>(root) * kCutoffRatio) >> 30;
+        const u64 base = wide(root, kCutoffRatio) >> 30;
         const u32 cutoff = transpose(base > kMaxFrequency ? kMaxFrequency : static_cast<u32>(base), opening_, chords::kSvfLimit);
         svf_[0].set(cutoff);
         svf_[1].set(cutoff >= chords::kSvfLimit - (cutoff >> 1) ? chords::kSvfLimit : cutoff + (cutoff >> 1));
