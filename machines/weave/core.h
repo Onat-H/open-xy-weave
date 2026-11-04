@@ -129,12 +129,26 @@ struct Limiter {
     }
 };
 
+// Models whose sound follows the note alone, with no times or rates counted
+// in samples: at Eco they render at half the rate, 22.05 kHz.
+inline bool halves(u32 model) {
+    switch (model) {
+        case kVirtualAnalog: case kWaveshaping: case kFm: case kAdditive: case kWavetable: case kChord:
+        case kVirtualAnalogVcf: case kPhaseDistortion: case kWaveTerrain: case kChiptune:
+            return true;
+        default:
+            return false;
+    }
+}
+
 // One Plaits voice: the selected model's engine and its two post-processing
 // limiters. Changing model restarts the engine, not the note.
 struct Voice {
     u32 model;
     bool fresh;  // the note's first block, its trigger's rising edge
+    bool eco;    // this note renders at half the rate
     Limiter limiter[2];
+    i32 history[2][5];  // OUT's and AUX's last five half-rate samples, for the interpolation
     Engines engine;
 };
 // State shared by every voice of a track: chiptune's arpeggio, which steps

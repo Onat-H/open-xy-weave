@@ -35,7 +35,7 @@ class FmEngine {
         const i32 ratio = a + mul(b - a, static_cast<i32>(((h >> 8) & 0xffffu) << 15));
         modulator_ = transposition(ratio - 24 * 65536);
         // Fewer partials for high modulators: 1 - (note - 72) * 0.025, squared.
-        const i32 modulator_note = midi_note(f0) - 24 * 65536 + ratio;
+        const i32 modulator_note = midi_note(f0 >> c.rate_shift) - 24 * 65536 + ratio;  // the note, at either rate
         const u32 taming = static_cast<u32>(clamp(65536 - (modulator_note - 72 * 65536) / 40, 0, 65535));
         const i32 tame = static_cast<i32>((taming * taming) >> 1);  // Q31
         amount_target_ = mul(mul(c.timbre, c.timbre), tame);         // 2 timbre^2 taming, Q30

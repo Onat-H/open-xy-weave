@@ -151,7 +151,7 @@ inline void display_reset(DisplayState& state) {
 }
 
 inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
-    const char* const titles[8] = {"Model", "Harmonic", "Timbre", "Morph", "Aux", "", "", ""};
+    const char* const titles[8] = {"Model", "Harmonic", "Timbre", "Morph", "Aux", "Eco", "", ""};
     char values[8][draw::header_capacity];
     for (u32 i = 0; i < 8; ++i) draw::header_amount(values[i], draw::header_capacity, input.slots[i]);
     const u32 model = model_from(input.slots[0]);
@@ -159,7 +159,8 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
                                          "swarm", "noise", "dust", "string", "modal", "kick", "snare", "hihat",
                                          "vcf", "pd", "6op 1", "6op 2", "6op 3", "terrain", "strmach", "chip"};
     draw::copy(values[0], draw::header_capacity, models[model]);
-    const opxy::u8 slots[2][4] = {{0, 1, 2, 3}, {4, 1, 2, 3}};
+    draw::copy(values[5], draw::header_capacity, unipolar(input.slots[5]) >= kOne30 ? "on" : "off");
+    const opxy::u8 slots[2][4] = {{0, 1, 2, 3}, {4, 5, 2, 3}};
     draw::page_header(state.header, input, frame, titles, values, kBar, slots);
 
     const Controls controls = {unipolar(input.slots[1]), unipolar(input.slots[2]), unipolar(input.slots[3]),

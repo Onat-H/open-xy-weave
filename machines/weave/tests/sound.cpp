@@ -34,10 +34,10 @@ struct Run {
 
 // Renders a second at a fixed pitch; the frequency is counted at rising
 // zero crossings of the output after a one-pole low-pass.
-Run run(double model, double h, double t, double m, double aux, double hz) {
+Run run(double model, double h, double t, double m, double aux, double hz, double eco = 0.0) {
     static weave::Voice voice;
     static weave::Shared shared;
-    opxy::i32 parameters[8] = {q31(model), q31(h), q31(t), q31(m), q31(aux), 0, 0, 0};
+    opxy::i32 parameters[8] = {q31(model), q31(h), q31(t), q31(m), q31(aux), q31(eco), 0, 0};
     opxy::u32 pitch[opxy::block_frames];
     for (unsigned i = 0; i < opxy::block_frames; ++i) pitch[i] = increment(hz);
     opxy::i32 output[opxy::block_frames];
@@ -201,6 +201,30 @@ void tuning() {
         if (!tuned)
             std::printf("  %.0f Hz: va %+.2f, wshp %+.2f, fm %+.2f cents\n", hz, cents_va, cents_ws, cents_fm);
         check(tuned, "a note is out of tune");
+    }
+    // At Eco the models that halve their rate keep their level, stay in
+    // bounds, and the three tuned above stay in tune.
+    const int halving[] = {weave::kVirtualAnalog, weave::kWaveshaping, weave::kFm, weave::kAdditive, weave::kWavetable,
+                           weave::kChord, weave::kVirtualAnalogVcf, weave::kPhaseDistortion, weave::kWaveTerrain,
+                           weave::kChiptune};
+    const double notes_eco[] = {55.0, 220.0, 440.0};
+    for (int model : halving) {
+        check(weave::halves(static_cast<opxy::u32>(model)), "a model listed as halving does not halve");
+        for (double hz : notes_eco) {
+            const Run full = run(model_value(model), 0.5, 0.5, 0.5, 0.0, hz), eco = run(model_value(model), 0.5, 0.5, 0.5, 0.0, hz, 1.0);
+            const bool level = eco.rms > 0.5 * full.rms && eco.rms < 2.0 * full.rms;
+            if (!level) std::printf("  Eco, model %d at %.0f Hz: rms %.4f against %.4f\n", model, hz, eco.rms, full.rms);
+            check(level && eco.peak <= kPeak / 2147483648.0, "Eco changes a note's level");
+        }
+    }
+    for (double hz : notes_eco) {
+        const double va = run(model_value(weave::kVirtualAnalog), 0.5, 0.0, 0.2, 0.0, hz, 1.0).hz;
+        const double ws = run(model_value(weave::kWaveshaping), 0.5, 0.0, 0.5, 0.0, hz, 1.0).hz;
+        const double fm = run(model_value(weave::kFm), 0.5, 0.0, 0.5, 0.0, hz, 1.0).hz;
+        const bool tuned = std::fabs(1200.0 * std::log2(va / hz)) <= 5.0 && std::fabs(1200.0 * std::log2(ws / hz)) <= 5.0 &&
+                           std::fabs(1200.0 * std::log2(fm / hz)) <= 5.0;
+        if (!tuned) std::printf("  Eco at %.0f Hz: va %.2f, wshp %.2f, fm %.2f Hz\n", hz, va, ws, fm);
+        check(tuned, "a note at Eco is out of tune");
     }
 }
 

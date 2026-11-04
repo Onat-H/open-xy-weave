@@ -18,6 +18,7 @@ struct Controls {
     i32 harmonics, timbre, morph;
     u32 trigger;
     i32 accent;
+    u32 rate_shift;  // 1 at Eco: the engine runs at 22.05 kHz, f0 doubled; 0 otherwise
 };
 const i32 kAccent = 1717986918;  // 0.8
 
