@@ -22,6 +22,23 @@ struct Controls {
 };
 const i32 kAccent = 1717986918;  // 0.8
 
+// What a block's setup reads, to skip it while nothing it reads has moved.
+struct HeldControls {
+    i32 harmonics, timbre, morph, accent;
+    u32 f0;
+
+    void init() { harmonics = -1; }  // a control is never negative
+    bool same(const Controls& c, u32 f) {
+        if (c.harmonics == harmonics && c.timbre == timbre && c.morph == morph && c.accent == accent && f == f0) return true;
+        harmonics = c.harmonics;
+        timbre = c.timbre;
+        morph = c.morph;
+        accent = c.accent;
+        f0 = f;
+        return false;
+    }
+};
+
 // Plaits 1.2's VirtualAnalogEngine (VA_VARIANT 2), "pair of classic waveforms".
 // OUT: a variable square (TIMBRE: width, then sync) plus a variable saw
 // (MORPH: notch, triangle, saw) detuned by HARMONICS. AUX: two hard-synced

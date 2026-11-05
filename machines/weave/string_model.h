@@ -51,11 +51,16 @@ class StringEngine {
         trigger_ = 0;
         dispersion_ = false;
         brightness_ = damping_amount_ = 0;
+        held_damping_ = -1;  // none yet: MORPH is never negative
+        shift_ = 0;
+        held_.init();
         stretch_point_ = stretch_slope_ = noise_amount_ = bridge_curving_ = ap_gain_ = 0;
     }
 
     void prepare(const Controls& c, u32) {
         trigger_ = c.trigger;
+        shift_ = c.rate_shift;
+        if (held_.same(c, 0)) return;
         // StringVoice: TIMBRE squared is the brightness; accent brightens and damps less.
         const i32 timbre = mul(c.timbre, c.timbre);
         const i32 accent = c.accent >> 2;  // 0.25 accent
@@ -125,7 +130,10 @@ class StringEngine {
         const unsigned noise = remaining_noise_ < kChunk ? remaining_noise_ : kChunk;
         remaining_noise_ -= noise;
         for (unsigned i = 0; i < kChunk; ++i) {
-            const i32 x = i < noise ? static_cast<i32>(random_.word() - kHalfCycle) >> 5 : 0;  // 2 GetFloat() - 1
+            i32 x = i < noise ? static_cast<i32>(random_.word() - kHalfCycle) >> 5 : 0;  // 2 GetFloat() - 1
+            // White noise at half the rate packs its power below half the
+            // band: the filter would pass twice as much of it.
+            if (shift_) x = mul(x, 1518500250);  // 1 / sqrt(2)
             temp[i] = excitation_.low_pass(x);
         }
         // Once the burst has rung out (below -120 dB), the filter rests.
@@ -140,41 +148,55 @@ class StringEngine {
     // upsampled linearly, as in Plaits. Q26 in, Q29 out; returns the
     // largest sample the string took.
     i32 process(u32 f0, const i32* in, i32* out) {
-        const u32 period = physical::period(f0);
-        const u32 delay = clampu(period, 4u << 21, 1020u << 21);
+        // The delay, the damping filter and its delay hold with the note,
+        // MORPH and TIMBRE.
+        const i32 d = damping_amount_;
+        if (f0 != held_f0_ || d != held_damping_ || brightness_ != held_brightness_) {
+            held_f0_ = f0;
+            held_damping_ = d;
+            held_brightness_ = brightness_;
+            const u32 period = physical::period(f0);
+            delay_held_ = clampu(period, 4u << 21, 1020u << 21);
+            src_ratio_ = static_cast<u32>(wide(delay_held_, f0) >> 23);  // delay f0
+
+            // The damping filter's cutoff, in semitones above the note.
+            i32 b = brightness_;
+            i32 cutoff = (12 << 16) + mul(mul(d, d), 60 << 16) + mul(b, 24 << 16);  // Q16
+            cutoff = minimum(cutoff, 84 << 16);
+            u32 damping_f = physical::cutoff(f0, transposition(cutoff), 2143188736u);   // below 0.499
+            if (d >= 2040109440) {  // 0.95: crossfade to infinite decay
+                const i32 t = d - 2040109440 >= 107374182 ? kOne31 : (d - 2040109440) * 20;
+                b += mul(t, kOne31 - b);
+                damping_f += static_cast<u32>(mul(t, static_cast<i32>((2147054208u - damping_f) >> 1))) << 1;  // toward 0.4999
+                cutoff += mul(t, (128 << 16) - cutoff);
+            }
+            damping_.set(physical::tan_of(damping_f, physical::tan_fast_ratio(damping_f)), static_cast<physical::u64>(1) << 32);
+            // Interpolate(lut_svf_shift, cutoff, 1): the filter's delay, compensated.
+            const u32 index = static_cast<u32>(cutoff) >> 16;
+            const i32 low = kStringSvfShift[index], high = kStringSvfShift[index + 1];
+            compensation_ = low + mul(high - low, (cutoff & 0xffff) << 15);
+            bright_ = b;
+        }
+        const u32 delay = delay_held_;
+        const i32 compensation = compensation_, b = bright_;
         // Linear upsampling, Q30 phases: only while the period overflows the line.
-        u32 src_ratio = static_cast<u32>(wide(delay, f0) >> 23);  // delay f0
+        u32 src_ratio = src_ratio_;
         if (src_ratio >= 1073634432u) {  // 0.9999
             src_phase_ = kOne30;
             src_ratio = kOne30;
         }
-
-        // The damping filter's cutoff, in semitones above the note.
-        const i32 d = damping_amount_;
-        i32 b = brightness_;
-        i32 cutoff = (12 << 16) + mul(mul(d, d), 60 << 16) + mul(b, 24 << 16);  // Q16
-        cutoff = minimum(cutoff, 84 << 16);
-        u32 damping_f = physical::cutoff(f0, transposition(cutoff), 2143188736u);   // below 0.499
-        if (d >= 2040109440) {  // 0.95: crossfade to infinite decay
-            const i32 t = d - 2040109440 >= 107374182 ? kOne31 : (d - 2040109440) * 20;
-            b += mul(t, kOne31 - b);
-            damping_f += static_cast<u32>(mul(t, static_cast<i32>((2147054208u - damping_f) >> 1))) << 1;  // toward 0.4999
-            cutoff += mul(t, (128 << 16) - cutoff);
-        }
-        damping_.set(physical::tan_of(damping_f, physical::tan_fast_ratio(damping_f)), static_cast<physical::u64>(1) << 32);
-        // Interpolate(lut_svf_shift, cutoff, 1): the filter's delay, compensated.
-        const u32 index = static_cast<u32>(cutoff) >> 16;
-        const i32 low = kStringSvfShift[index], high = kStringSvfShift[index + 1];
-        const i32 compensation = low + mul(high - low, (cutoff & 0xffff) << 15);
         const i32 target = mul(static_cast<i32>(delay), compensation);  // Q21
         const i32 step = (target - delay_) / static_cast<i32>(kChunk);  // ParameterInterpolator
 
         // (160 / 44100) delay within 1..2.1, folded into the main delay's
-        // share of the allpass: (0.408 - 0.308 stretch) correction.
-        const i32 correction = clamp(mul(static_cast<i32>(delay), 7791324) * 256, kOne29, 1127428915);  // Q29
+        // share of the allpass: (0.408 - 0.308 stretch) correction. The delay
+        // counted at the full rate: the note's period in time.
+        const i32 correction = delay >> (31 - shift_) ? 1127428915
+            : clamp(mul(static_cast<i32>(delay << shift_), 7791324) * 256, kOne29, 1127428915);  // Q29
         const i32 main_share = mul(stretch_slope_, correction) * 4;
         const i32 noise_filter = 128849019 + mul(mul(b, b), 2018634629);  // 0.06 + 0.94 b^2
 
+        const i32 dc_pole = shift_ ? 2145536186 : 2146509696;
         i32 value = delay_;
         unsigned steps = 0;
         i32 peak = 0;
@@ -204,9 +226,10 @@ class StringEngine {
                     curved_bridge_ = excess <= 0 ? 0 : s > 0 ? excess : -(excess + (excess >> 1));  // 2 excess (1 or -1.5), Q25
                 }
                 s = clamp(s + *in, -1342177280, 1342177280);  // +-20
-                // stmlib's DCBlocker, 20 Hz.
+                // stmlib's DCBlocker, 20 Hz at either rate: its pole takes
+                // its share of the string's decay on every pass.
                 const i32 x = s;
-                dc_y_ = mul(dc_y_, 2146509696) + x - dc_x_;
+                dc_y_ = mul(dc_y_, dc_pole) + x - dc_x_;
                 dc_x_ = x;
                 s = damping_.low_pass(dc_y_);
                 string_.write(s);
@@ -246,6 +269,11 @@ class StringEngine {
     u32 trigger_;
     bool dispersion_;
     i32 brightness_, damping_amount_;
+    // What holds with the note, MORPH and TIMBRE.
+    u32 held_f0_, delay_held_, src_ratio_;
+    i32 held_damping_, held_brightness_, compensation_, bright_;
+    u32 shift_;  // Controls' rate_shift
+    HeldControls held_;
     i32 stretch_point_, stretch_slope_, noise_amount_, bridge_curving_, ap_gain_;
 };
 }  // namespace weave

@@ -297,29 +297,36 @@ class SwarmEngine {
 
     void init() {
         random_.init();
+        shift_ = 0;
+        held_.init();
         for (int i = 0; i < kVoices; ++i) voice_[i].init(i);
     }
 
     void prepare(const Controls& c, u32) {
         using noise::Float;
+        start_burst_ = (c.trigger & kTriggerRisingEdge) != 0;
+        shift_ = c.rate_shift;
+        if (held_.same(c, 0)) return;
         // density = NoteToFrequency(120 timbre) 0.025 16: A4 2^(10 timbre - 5.75), times 0.4.
         density_ = noise::times(noise::make(2194036808u, -39), noise::exp2(mul(c.timbre, 10 << 24) - 96468992));
         spread_ = mul(mul(c.harmonics, c.harmonics), c.harmonics);
         // size_ratio = 0.25 2^(7 (1 - morph)), Q25.
         size_ratio_ = static_cast<i32>(noise::fixed_of(noise::exp2(mul(kOne31 - c.morph, 7 << 24)), 23));
-        start_burst_ = (c.trigger & kTriggerRisingEdge) != 0;
     }
 
     // The voices' grains step in Plaits' order, which draws the random words;
-    // their saws, then their sines side by side, follow.
+    // their saws, then their sines side by side, follow. At half the rate a
+    // chunk lasts twice as long: the grains step twice, the saws take the second.
     void render(unsigned chunk, u32 f0, i32* out, i32* aux, bool want_out, bool want_aux) {
         f0 = noise::note_range(f0);
         u32 frequency[kVoices];
         i32 amplitude[kVoices];
-        i32 size_ratio = size_ratio_;
-        for (int v = 0; v < kVoices; ++v) {
-            voice_[v].control(f0, density_, start_burst_ && chunk == 0, spread_, size_ratio, random_, frequency[v], amplitude[v]);
-            size_ratio = mul(size_ratio, 2083059139);  // 0.97
+        for (u32 step = 0; step <= shift_; ++step) {
+            i32 size_ratio = size_ratio_;
+            for (int v = 0; v < kVoices; ++v) {
+                voice_[v].control(f0, density_, start_burst_ && chunk == 0 && step == 0, spread_, size_ratio, random_, frequency[v], amplitude[v]);
+                size_ratio = mul(size_ratio, 2083059139);  // 0.97
+            }
         }
         for (unsigned i = 0; i < kChunk; ++i) out[i] = aux[i] = 0;
         if (want_out)
@@ -346,5 +353,7 @@ class SwarmEngine {
     i32 spread_;
     i32 size_ratio_;
     bool start_burst_;
+    u32 shift_;  // Controls' rate_shift
+    HeldControls held_;
 };
 }  // namespace weave

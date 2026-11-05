@@ -44,6 +44,7 @@ class SixOpEngine {
         note_frequency_ = kA4;
         brightness_ = 0;
         ad_ = release_ = six_op::pow2_linear(0);
+        held_patch_ = kNoPatch;
         for (unsigned i = 0; i < six_op::kOperators; ++i) {
             operators_[i].phase = 0;
             operators_[i].amplitude = 0;
@@ -142,6 +143,21 @@ class SixOpEngine {
         }
 
         const i32 amp_mod = lfo_.amp_mod(patch);
+        // What the operators take from the note and MORPH holds with them.
+        const bool held = patch == held_patch_ && note_ == held_note_ && velocity_ == held_velocity_ && brightness_ == held_brightness_ &&
+                          ad_.mantissa == held_ad_.mantissa && ad_.exponent == held_ad_.exponent &&
+                          release_.mantissa == held_rel_.mantissa && release_.exponent == held_rel_.exponent;
+        if (!held) {
+            held_patch_ = patch;
+            held_note_ = note_;
+            held_velocity_ = velocity_;
+            held_brightness_ = brightness_;
+            held_ad_ = ad_;
+            held_rel_ = release_;
+        }
+        // 1 - 2^(6.4 (0 - 1)) as 2^(-6.4), for an operator without amp mod sensitivity.
+        const Scale none = pow2_quadratic(mul(-kOne30, 214748368));
+        const i32 still = none.exponent + 2 > 0 ? none.mantissa << (none.exponent + 2) : none.mantissa >> -(none.exponent + 2);
         u32 frequency[kOperators];
         i32 amplitude[kOperators];
         for (unsigned i = 0; i < kOperators; ++i) {
@@ -153,23 +169,30 @@ class SixOpEngine {
                 const u64 scaled = wide(f, ratio) >> (bits & 63u);
                 frequency[i] = scaled > kHalfCycle ? kHalfCycle : static_cast<u32>(scaled);
             }
-            const Scale scaling = rate_scaling(note_, (bits >> 7) & 7u);
-            Scale a = product(scaling, attack), r = product(scaling, release);
+            if (!held) {
+                const Scale scaling = rate_scaling(note_, (bits >> 7) & 7u);
+                held_attack_[i] = product(scaling, attack);
+                held_release_[i] = product(scaling, release);
+                // Keyboard scaling, velocity and brightness, up to the level's headroom to 99.
+                const u32 depths = kSixOpScaling[q];
+                const i32 keyboard = keyboard_scaling(note_, depths & 0xffu, (depths >> 8) & 0xffu, (depths >> 16) & 0xffu,
+                                                      (bits >> 22) & 3u, (bits >> 24) & 3u);
+                const i32 bonus = keyboard + velocity_ * static_cast<i32>((bits >> 12) & 7u) +
+                                  (is_modulator(algorithm, i) ? brightness_ : 0);
+                held_bonus_[i] = minimum(bonus, static_cast<i32>((bits >> 15) & 127u) << 21);
+            }
             i32 levels[4];
             for (unsigned k = 0; k < 4; ++k) levels[k] = static_cast<i32>(kSixOpLevel[q * 4 + k]) << 20;
-            i32 level = envelopes_[i].render(gate, levels, kSixOpRate + q * 4, a, r);
-            // Keyboard scaling, velocity and brightness, up to the level's headroom to 99.
-            const u32 depths = kSixOpScaling[q];
-            const i32 keyboard = keyboard_scaling(note_, depths & 0xffu, (depths >> 8) & 0xffu, (depths >> 16) & 0xffu,
-                                                  (bits >> 22) & 3u, (bits >> 24) & 3u);
-            const i32 bonus = keyboard + velocity_ * static_cast<i32>((bits >> 12) & 7u) +
-                              (is_modulator(algorithm, i) ? brightness_ : 0);
-            level += minimum(bonus, static_cast<i32>((bits >> 15) & 127u) << 21);
+            const i32 level = envelopes_[i].render(gate, levels, kSixOpRate + q * 4, held_attack_[i], held_release_[i]) + held_bonus_[i];
             // Plaits' exponential amplitude modulation (Dexed's): the level
-            // times 1 - 2^(6.4 (sensitivity amp_mod - 1)).
-            const i32 depth = mul(kSixOpAmpModSensitivity[(bits >> 10) & 3u], amp_mod) * 2 - kOne30;  // Q30
-            const Scale m = pow2_quadratic(mul(depth, 214748368));                                    // 6.4 depth, Q24
-            const i32 down = m.exponent + 2 > 0 ? m.mantissa << (m.exponent + 2) : m.mantissa >> -(m.exponent + 2);
+            // times 1 - 2^(6.4 (sensitivity amp_mod - 1)); without sensitivity, one value for all.
+            const i32 sensitivity = kSixOpAmpModSensitivity[(bits >> 10) & 3u];
+            i32 down = still;
+            if (sensitivity) {
+                const i32 depth = mul(sensitivity, amp_mod) * 2 - kOne30;  // Q30
+                const Scale m = pow2_quadratic(mul(depth, 214748368));     // 6.4 depth, Q24
+                down = m.exponent + 2 > 0 ? m.mantissa << (m.exponent + 2) : m.mantissa >> -(m.exponent + 2);
+            }
             amplitude[i] = six_op::amplitude(pow2_quadratic(mul(level, kOne31 - down) - (14 << 24)));
         }
 
@@ -196,6 +219,12 @@ class SixOpEngine {
     u32 index_, note_frequency_;
     i32 accent_, brightness_;
     six_op::Scale ad_, release_;
+    // What the operators hold for the note, the patch, the accent and MORPH.
+    six_op::Scale held_attack_[six_op::kOperators], held_release_[six_op::kOperators];
+    i32 held_bonus_[six_op::kOperators];
+    six_op::Scale held_ad_, held_rel_;
+    u32 held_patch_;
+    i32 held_note_, held_velocity_, held_brightness_;
     u32 shift_;  // Controls' rate_shift
 };
 }  // namespace weave

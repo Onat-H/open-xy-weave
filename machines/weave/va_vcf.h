@@ -24,6 +24,7 @@ class VirtualAnalogVcfEngine {
         svf_[1].init();
         sub_gain_ = cutoff_ = stage2_gain_ = q_ = gain_ = 0;
         primed_ = false;
+        held_q_ = held_cutoff_ = -1;  // none yet: neither is ever negative
     }
 
     void prepare(const Controls& c, u32) {
@@ -59,19 +60,48 @@ class VirtualAnalogVcfEngine {
     void render(unsigned chunk, u32 f0, i32* out, i32* aux, bool want_out, bool want_aux) {
         oscillator_.render(0, f0, pw_.pulse_width(chunk), shape_, out);
         const u32 sub_frequency = static_cast<u32>(mul(static_cast<i32>(f0 >> 1), 1075889308)) << 1;  // f0 * 0.501
-        sub_oscillator_.render(0, sub_frequency, kHalfCycle, kOne31, aux);
+        const bool sub = sub_gain_ != 0 || sub_gain_target_ != 0;  // the sub joins the input
+        if (sub) {
+            sub_oscillator_.render(0, sub_frequency, kHalfCycle, kOne31, aux);
+        } else {
+            sub_oscillator_.skip(sub_frequency, kOne31);  // silent while MORPH is within 0.2..0.8
+        }
 
         // Plaits interpolates the cutoff before limiting it to 0.25 cycles:
         // the ramp is Q31, unlimited up to a cycle.
         const i32 cutoff_target = static_cast<i32>(transpose(f0 >> 1, cutoff_ratio_, static_cast<u32>(kOne31)));
-        const bool sub = sub_gain_ != 0 || sub_gain_target_ != 0;  // the sub joins the input
         vcfpd::Glide sub_gain(&sub_gain_, sub_gain_target_), cutoff(&cutoff_, cutoff_target);
         vcfpd::Glide stage2_gain(&stage2_gain_, stage2_gain_target_), q(&q_, q_target_), gain(&gain_, gain_target_);
         // While the cutoff and the resonance hold, so do the coefficients;
         // while the resonance holds, so do its reciprocals.
         const bool resonating = q.moving(), sweeping = resonating || cutoff.moving();
-        if (!resonating) set_resonance(q.ramp.value);
-        if (!sweeping) set_cutoff(cutoff.ramp.value);
+        // Set only when they change: the two reciprocals, and the filters' own.
+        const bool new_resonance = !resonating && q.ramp.value != held_q_;
+        if (new_resonance) {
+            set_resonance(q.ramp.value);
+            held_q_ = q.ramp.value;
+        }
+        if (!sweeping && (new_resonance || cutoff.ramp.value != held_cutoff_)) {
+            set_cutoff(cutoff.ramp.value);
+            held_cutoff_ = cutoff.ramp.value;
+        }
+        if (resonating) held_q_ = -1;
+        if (sweeping) held_cutoff_ = -1;
+        // While everything rests and only OUT is heard: drive and stage two's gain held.
+        if (!sweeping && !sub && want_out && !want_aux && stage2_gain.ramp.step == 0 && gain.ramp.step == 0) {
+            const i32 stage2 = stage2_gain.ramp.value, drive = gain.ramp.value;
+            for (unsigned i = 0; i < kChunk; ++i) {
+                const i32 input = vcfpd::soft_clip(mul(out[i], drive) >> 6);  // Q29 to Q23
+                i32 lp, hp;
+                svf_[0].process(input >> 6, coefficients_[0], lp, hp);
+                const i32 l = vcfpd::soft_clip(mul(lp, drive));
+                i32 lp2, hp2;
+                svf_[1].process(l >> 6, coefficients_[1], lp2, hp2);
+                out[i] = l + mul(vcfpd::soft_clip(lp2) - l, stage2);
+                aux[i] = 0;
+            }
+            return;
+        }
         for (unsigned i = 0; i < kChunk; ++i) {
             if (resonating) set_resonance(q.next());
             if (sweeping) set_cutoff(cutoff.next());
@@ -113,6 +143,7 @@ class VirtualAnalogVcfEngine {
     i32 r_[2];  // 1 / resonance, Q29
     // Plaits' interpolated parameters: Q31, the cutoff Q31 cycles, q Q25.
     i32 sub_gain_, cutoff_, stage2_gain_, q_, gain_;
+    i32 held_q_, held_cutoff_;  // what the coefficients hold for
     bool primed_;
     // Per block.
     BlockRamp pw_;

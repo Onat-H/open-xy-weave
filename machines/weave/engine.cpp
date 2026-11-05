@@ -26,7 +26,9 @@ const i32 kOutputLevel = 977141760;
 template <unsigned kSpan>
 inline void post(Limiter& limiter, const i32* in, i32 gain, i32* out) {
     if (gain < 0) {
-        for (unsigned i = 0; i < kSpan; ++i) out[i] = clamp(limiter.process(in[i], -gain), -kOne29, kOne29);
+        Limiter held = limiter;  // in registers for the span
+        for (unsigned i = 0; i < kSpan; ++i) out[i] = clamp(held.process(in[i], -gain), -kOne29, kOne29);
+        limiter = held;
     } else {
         for (unsigned i = 0; i < kSpan; ++i) out[i] = clamp(mul(in[i], gain), -(1 << 27), 1 << 27) * 4;
     }
@@ -36,8 +38,14 @@ inline void post(Limiter& limiter, const i32* in, i32 gain, i32* out) {
 // end of Aux the other output is neither rendered nor post-processed.
 template <unsigned kSpan>
 inline void finish(Voice& voice, u32 model, const i32* out, const i32* aux, i32 aux_mix, i32* to) {
-    i32 o[kSpan], a[kSpan];
     const bool want_out = aux_mix < kOne31, want_aux = aux_mix > 0;
+    // OUT alone at a plain gain, the usual case: one loop.
+    const i32 gain = kOutGain[model];
+    if (!want_aux && gain >= 0) {
+        for (unsigned i = 0; i < kSpan; ++i) to[i] = mul(clamp(mul(out[i], gain), -(1 << 27), 1 << 27) * 8, kOutputLevel);
+        return;
+    }
+    i32 o[kSpan], a[kSpan];
     if (want_out) post<kSpan>(voice.limiter[0], out, kOutGain[model], o);
     if (want_aux) post<kSpan>(voice.limiter[1], aux, kAuxGain[model], a);
     if (!want_aux) {
@@ -50,11 +58,13 @@ inline void finish(Voice& voice, u32 model, const i32* out, const i32* aux, i32 
 }
 
 // Eco renders below 2.76 kHz (Q32 cycles at 44.1 kHz), where a model's
-// highest frequency at half the rate holds the note; additive below 689 Hz
-// and the string machine (its chords two octaves up) below 1.38 kHz, where
-// their spectra still lie mostly below the half rate's Nyquist.
+// highest frequency at half the rate holds the note. Others stop earlier, where
+// their spectra still lie mostly below the half rate's Nyquist: below 1.38 kHz
+// the string machine (its chords two octaves up), swarm (its grains up to four
+// octaves up) and modal (its modes), below 689 Hz additive, below 345 Hz the
+// string (with few samples a period, its interpolated delay would damp it more).
 inline u32 eco_below(u32 model) {
-    return model == kAdditive ? 1u << 26 : model == kStringMachine ? 1u << 27 : 1u << 28;
+    return model == kString ? 1u << 25 : model == kAdditive ? 1u << 26 : model == kStringMachine || model == kSwarm || model == kModal ? 1u << 27 : 1u << 28;
 }
 
 // A voice's large engine goes back to the pool, if it has one.

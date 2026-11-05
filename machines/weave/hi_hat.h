@@ -163,12 +163,12 @@ class HiHat {
         if (trigger) envelope_ = level_;
         metallic_noise_.render(out);
         for (unsigned i = 0; i < kChunk; ++i) {
-            out[i] = noise_coloration_.band_pass(out[i]);
-            if (ticks & (1u << i)) noise_sample_ = static_cast<i32>(random.word() - kHalfCycle) >> 5;  // GetFloat() - 0.5, Q27
-            out[i] += mul(noisiness, noise_sample_ - out[i]);
+            i32 s = noise_coloration_.band_pass(out[i]);
+            if (ticks & 1u) noise_sample_ = static_cast<i32>(random.word() - kHalfCycle) >> 5;  // GetFloat() - 0.5, Q27
+            ticks >>= 1;
+            s += mul(noisiness, noise_sample_ - s);
             envelope_ = mul(envelope_, envelope_ > 536870912 || !kTwoStage ? envelope_decay_ : cut_decay_);  // above 0.5
-            out[i] = vca(out[i], envelope_);
-            out[i] = clamp(hpf_.high_pass(out[i]), -(1 << 29), 1 << 29) * 4;
+            out[i] = clamp(hpf_.high_pass(vca(s, envelope_)), -(1 << 29), 1 << 29) * 4;
         }
     }
 
@@ -209,9 +209,12 @@ class HiHatEngine {
         trigger_ = false;
         f0_ = 0;
         harmonics_ = -1;
+        held_.init();
     }
 
     void prepare(const Controls& c, u32) {
+        trigger_ = (c.trigger & kTriggerRisingEdge) != 0;
+        if (held_.same(c, 0)) return;
         hi_hat_1_.prepare(c.timbre, c.morph, c.accent);
         hi_hat_2_.prepare(c.timbre, c.morph, c.accent);
         if (c.harmonics != harmonics_) {
@@ -219,7 +222,6 @@ class HiHatEngine {
             noisiness_ = mul(c.harmonics, c.harmonics);
             f0_ = 0;
         }
-        trigger_ = (c.trigger & kTriggerRisingEdge) != 0;
     }
 
     // Both hats draw their clocked noise at the same ticks, OUT's first; an
@@ -262,5 +264,6 @@ class HiHatEngine {
     bool trigger_;
     u32 f0_;
     i32 harmonics_, noisiness_;
+    HeldControls held_;
 };
 }  // namespace weave

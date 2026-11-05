@@ -88,6 +88,7 @@ class PhaseShaper {
         Ramp2x fm(static_cast<i32>(slave_frequency_), static_cast<i32>(frequency));
         Ramp2x modulation(phase_modulation_, amount);
         i32 next_sample = next_sample_;
+        u32 master_phase = master_phase_, slave_phase = slave_phase_;
         for (unsigned i = 0; i < kOversampled; ++i) {
             i32 this_sample = next_sample;
             next_sample = 0;
@@ -96,32 +97,32 @@ class PhaseShaper {
 
             bool reset = false, transition_during_reset = false;
             i32 reset_time = 0;
-            const u32 previous_master = master_phase_;
-            master_phase_ += master;
-            if (kSync && master_phase_ < previous_master) {
-                reset_time = master_edge_.at(master_phase_, master);
+            const u32 previous_master = master_phase;
+            master_phase += master;
+            if (kSync && master_phase < previous_master) {
+                reset_time = master_edge_.at(master_phase, master);
                 // Where the triangle was at the reset. At an integer ratio
                 // its wrap (or, at ratio 0.5 and pw 0.5, its peak) falls on
                 // the reset exactly, where Plaits' >= counts it as passed;
                 // the truncated products here would leave it a few LSBs
                 // short, so the phase rounds up by 16 (4e-9 cycles).
-                const u32 at_reset = slave_phase_ + static_cast<u32>(mul(static_cast<i32>(slave), kOne31 - reset_time)) + 16u;
+                const u32 at_reset = slave_phase + static_cast<u32>(mul(static_cast<i32>(slave), kOne31 - reset_time)) + 16u;
                 reset = true;
-                if (at_reset < slave_phase_) transition_during_reset = true;
+                if (at_reset < slave_phase) transition_during_reset = true;
                 if (!high_ && at_reset >= pw_.value) transition_during_reset = true;
                 const i32 value = triangle(at_reset);
                 this_sample -= mul(value, this_blep(reset_time));
                 next_sample -= mul(value, next_blep(reset_time));
             }
 
-            const u32 previous_slave = slave_phase_;
-            slave_phase_ += slave;
-            bool wrapped = slave_phase_ < previous_slave;
+            const u32 previous_slave = slave_phase;
+            slave_phase += slave;
+            bool wrapped = slave_phase < previous_slave;
             while (transition_during_reset || !reset) {
                 if (!high_) {
-                    if (!wrapped && slave_phase_ < pw_.value) break;
-                    const i32 t = previous_pw_ == pw_.value ? slave_edge_.at(slave_phase_ - pw_.value, slave)
-                        : ratio(slave_phase_ - pw_.value, previous_pw_ - pw_.value + slave);
+                    if (!wrapped && slave_phase < pw_.value) break;
+                    const i32 t = previous_pw_ == pw_.value ? slave_edge_.at(slave_phase - pw_.value, slave)
+                        : ratio(slave_phase - pw_.value, previous_pw_ - pw_.value + slave);
                     const i32 step = pw_.slope_step(slave);
                     this_sample -= mul(step, this_integrated_blep(t));
                     next_sample -= mul(step, next_integrated_blep(t));
@@ -130,7 +131,7 @@ class PhaseShaper {
                 if (high_) {
                     if (!wrapped) break;
                     wrapped = false;
-                    const i32 t = slave_edge_.at(slave_phase_, slave);
+                    const i32 t = slave_edge_.at(slave_phase, slave);
                     const i32 step = pw_.slope_step(slave);
                     this_sample += mul(step, this_integrated_blep(t));
                     next_sample += mul(step, next_integrated_blep(t));
@@ -138,16 +139,16 @@ class PhaseShaper {
                 }
             }
             if (reset) {
-                slave_phase_ = static_cast<u32>(mul(static_cast<i32>(slave), reset_time));
+                slave_phase = static_cast<u32>(mul(static_cast<i32>(slave), reset_time));
                 high_ = false;
             }
-            next_sample += triangle(slave_phase_);
+            next_sample += triangle(slave_phase);
             previous_pw_ = pw_.value;
 
-            u32 phasor = master_phase_;
+            u32 phasor = master_phase;
             if (kSync) {
                 // w = 4 p (1 - p); the triangle times w (2 - w) = 1 - (1 - w)^2.
-                const i32 w = mul(static_cast<i32>(master_phase_ >> 1), static_cast<i32>((0u - master_phase_) >> 1)) * 2;  // Q30
+                const i32 w = mul(static_cast<i32>(master_phase >> 1), static_cast<i32>((0u - master_phase) >> 1)) * 2;  // Q30
                 const i32 u = kOne30 - w;
                 this_sample = mul(this_sample, kOne30 - mul(u, u) * 2) * 2;
                 // phasor + (p^4 - p) |pw - 0.5| * 2.
@@ -158,6 +159,8 @@ class PhaseShaper {
             }
             out[i] = phasor + (static_cast<u32>(mul(modulation.next(), this_sample)) << 5);  // Q28 x Q30, Q27 to Q32
         }
+        master_phase_ = master_phase;
+        slave_phase_ = slave_phase;
         // The ramps' states land on their targets, as Plaits' float ones do
         // (a truncated step would leave them up to 31 steps short for good).
         master_frequency_ = master_frequency;

@@ -146,7 +146,7 @@ inline bool halves(u32 model) {
     switch (model) {
         case kVirtualAnalog: case kWaveshaping: case kFm: case kGrain: case kAdditive: case kWavetable: case kChord:
         case kVirtualAnalogVcf: case kPhaseDistortion: case kSixOpA: case kSixOpB: case kSixOpC: case kWaveTerrain:
-        case kStringMachine: case kChiptune:
+        case kStringMachine: case kChiptune: case kSwarm: case kString: case kModal:
             return true;
         default:
             return false;

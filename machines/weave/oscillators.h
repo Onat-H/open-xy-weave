@@ -119,9 +119,38 @@ class VariableShapeOscillator {
         if (pw != pw_.value) pw_.set(pw);
         master_edge_.prepare(master_frequency_, master_frequency);
         slave_edge_.prepare(slave_frequency_, frequency);
-        Ramp master_fm(static_cast<i32>(master_frequency_), static_cast<i32>(master_frequency));
-        Ramp fm(static_cast<i32>(slave_frequency_), static_cast<i32>(frequency));
-        Ramp shape(waveshape_, waveshape);
+        const Ramp master_fm(static_cast<i32>(master_frequency_), static_cast<i32>(master_frequency));
+        const Ramp fm(static_cast<i32>(slave_frequency_), static_cast<i32>(frequency));
+        const Ramp shape(waveshape_, waveshape);
+        // While all three rest, as past a note's first chunk, a loop with them held.
+        if (master_fm.step == 0 && fm.step == 0 && shape.step == 0) {
+            run(Held(master_fm.value), Held(fm.value), Held(shape.value), out);
+        } else {
+            run(master_fm, fm, shape, out);
+        }
+    }
+
+    // A chunk nobody hears, with no master (no resets): the slave's phase
+    // lands where render's would, at the ramps' ends, its next sample the
+    // naive wave's. Only an edge on the chunk's last sample would have left
+    // more there, which matters only to an oscillator faded in from silence.
+    void skip(u32 frequency, i32 waveshape) {
+        if (frequency > kMaxFrequency) frequency = kMaxFrequency;
+        const Ramp fm(static_cast<i32>(slave_frequency_), static_cast<i32>(frequency));
+        const Ramp shape(waveshape_, waveshape);
+        slave_phase_ += (slave_frequency_ << kChunkShift) + static_cast<u32>(fm.step) * kChunkSteps;
+        slave_frequency_ += static_cast<u32>(fm.step) << kChunkShift;
+        waveshape_ += shape.step * static_cast<i32>(kChunk);
+        const i32 ws = waveshape_;
+        high_ = slave_phase_ >= pw_.value;
+        next_sample_ = naive(slave_phase_, ws > kOne30 ? (ws - kOne30) * 2 : 0, ws < kOne30 ? kOne31 - ws * 2 : 0);
+    }
+
+ private:
+    static const u32 kChunkSteps = kChunk * (kChunk + 1) / 2;  // 1 + 2 + ... of the ramp's steps
+
+    template <class R>
+    void run(R master_fm, R fm, R shape, i32* out) {
         i32 next_sample = next_sample_;
         for (unsigned i = 0; i < kChunk; ++i) {
             i32 this_sample = next_sample;
@@ -188,7 +217,6 @@ class VariableShapeOscillator {
         next_sample_ = next_sample;
     }
 
- private:
     // Saw, crossfaded to square, then to triangle, Q30.
     i32 naive(u32 phase, i32 square_amount, i32 triangle_amount) const {
         const bool rising = phase < pw_.value;

@@ -336,9 +336,12 @@ class BassDrumEngine {
         random_.init();
         trigger_ = false;
         drive_ = 0;
+        held_.init();
     }
 
     void prepare(const Controls& c, u32) {
+        trigger_ = (c.trigger & kTriggerRisingEdge) != 0;
+        if (held_.same(c, 0)) return;
         const i32 h = c.harmonics;
         const i32 attack_fm = h >= 536870912 ? kOne31 : h * 4;                         // min(4 h, 1)
         const i32 self_fm = h <= 536870912 ? 0 : h >= 1073741824 ? kOne31 : (h - 536870912) * 4;  // 4 h - 1 within 0..1
@@ -346,7 +349,6 @@ class BassDrumEngine {
         drive_ = h <= kOne30 ? 0 : (h - kOne30) * 2;  // max(2 h - 1, 0)
         const i32 dirtiness = 858993459 - (mul(c.morph, c.morph) >> 2);  // 0.4 - 0.25 morph^2
         synthetic_.prepare(c.timbre, c.morph, dirtiness, h >= kOne30 ? kOne31 : h * 2, drive_, c.accent);
-        trigger_ = (c.trigger & kTriggerRisingEdge) != 0;
     }
 
     // OUT and AUX are independent; AUX's noise draws are skipped with it.
@@ -376,5 +378,6 @@ class BassDrumEngine {
     Random random_;
     bool trigger_;
     i32 drive_;
+    HeldControls held_;
 };
 }  // namespace weave

@@ -48,7 +48,9 @@ inline i32 unit_of(i32 q30) { return q30 >= kOne30 ? kOne31 : q30 * 2; }
 
 // x / (1 + |x|) for x in Q26 (|x| < 32), Q31: the shape of Plaits' diodes,
 // transistor VCAs and distorted sines.
-inline i32 soft(i32 x) {
+// Per sample in the hi-hat and the bass drum: always inlined, which spares
+// the call its stack and its jump.
+__attribute__((always_inline)) inline i32 soft(i32 x) {
     const u32 a = static_cast<u32>(x < 0 ? -x : x);
     const i32 y = unit_of(over(a, inverse(a + (1u << 26))));
     return x < 0 ? -y : y;
@@ -124,6 +126,9 @@ inline unsigned unit_shift(u64 q28) {
 // of unit, h Q31; the signal's Q format is the caller's. Near Nyquist
 // (r + g) s1 outgrows the states' range: hp is then found at the
 // coefficients' scale, its input divided by unit.
+// x 2^shift, wrapping as a multiply does, without Blackfin's slower multiply.
+inline i32 scaled_up(i32 x, i32 shift) { return static_cast<i32>(static_cast<u32>(x) << shift); }
+
 struct Svf {
     i32 g, rg, h, shift;  // unit = 2^shift
     i32 state_1, state_2;
@@ -142,18 +147,14 @@ struct Svf {
         const u64 d = (static_cast<u64>(1) << (62 - 2 * k)) + wide(static_cast<u32>(g), static_cast<u32>(rg));
         h = inverse_q31(d, 62 - 2 * static_cast<int>(k));
     }
-    i32 high_pass_of(i32 in) const {
-        if (!shift) return mul(in - mul(rg, state_1) - state_2, h);
-        return mul(((in - state_2) >> shift) - mul(rg, state_1), h) * (1 << shift);
-    }
+    i32 high_pass_of(i32 in) const { return scaled_up(mul(((in - state_2) >> shift) - mul(rg, state_1), h), shift); }
     // One sample; the band-pass and low-pass outputs.
     void process(i32 in, i32& hp, i32& bp, i32& lp) {
-        const i32 unit = 1 << shift;
         hp = high_pass_of(in);
-        const i32 ghp = mul(g, hp) * unit;
+        const i32 ghp = scaled_up(mul(g, hp), shift);
         bp = ghp + state_1;
         state_1 = ghp + bp;
-        const i32 gbp = mul(g, bp) * unit;
+        const i32 gbp = scaled_up(mul(g, bp), shift);
         lp = gbp + state_2;
         state_2 = gbp + lp;
     }
@@ -176,7 +177,7 @@ struct Svf {
 
 // stmlib's OnePole: lp = (g in + state) / (1 + g), g = tan(pi f).
 struct OnePole {
-    i32 g, gi, unit;  // g a Q31 fraction of unit, gi = 1 / (1 + g) Q31
+    i32 g, gi, shift;  // g a Q31 fraction of 2^shift, gi = 1 / (1 + g) Q31
     i32 state;
 
     void init() {
@@ -186,13 +187,13 @@ struct OnePole {
     // g Q28; one division, per chunk.
     void set(i32 g28) {
         const unsigned k = unit_shift(static_cast<u64>(g28));
-        unit = 1 << k;
+        shift = static_cast<i32>(k);
         g = g28 * (8 >> k);
         gi = inverse_q31((static_cast<u64>(1) << 28) + static_cast<u64>(g28), 28);
     }
     i32 low_pass(i32 in) {
-        const i32 lp = mul(mul(g, in) * unit + state, gi);
-        state = mul(g, in - lp) * unit + lp;
+        const i32 lp = mul(scaled_up(mul(g, in), shift) + state, gi);
+        state = scaled_up(mul(g, in - lp), shift) + lp;
         return lp;
     }
     i32 high_pass(i32 in) { return in - low_pass(in); }

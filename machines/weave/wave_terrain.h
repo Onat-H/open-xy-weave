@@ -59,49 +59,64 @@ struct Point {
     i32 x, y, xy, xy2;
 };
 
-// Plaits' Terrain(x, y, index), Q30. Its sines carry an offset of 4 cycles
-// to keep their float argument positive; a Q32 phase wraps instead.
-// Constants are Plaits' float values.
+// Plaits' Terrain(x, y, index), Q30, one function per terrain. Its sines
+// carry an offset of 4 cycles to keep their float argument positive; a Q32
+// phase wraps instead. Constants are Plaits' float values.
+inline i32 height0(const Point& p) {
+    // (Squash(Sine(1.273 x), 2) - Sine(0.637 y (x + 1.571))) 0.57
+    const i32 a = sine(static_cast<u32>(mul(p.x, 1366873344)) << 3);
+    // Squash: 2a / (1 + |2a|); 2a in Q29 is a's Q30 value.
+    const Inverse r = inverse(static_cast<u32>(kOne29 + absolute(a)));
+    const i32 squashed = mul(a, r.m) * static_cast<i32>(1u << r.shift);
+    const i32 b = sine(static_cast<u32>(mul(mul(p.y, (p.x >> 1) + 843424192), 1367947136)) << 4);
+    return mul(squashed - b, 1224065664);
+}
+
+inline i32 height1(const Point& p) {
+    // Sine(Sine(0.637 (x + y)) / (0.2 + (xy)^2) 0.159)
+    const i32 s = sine(static_cast<u32>(mul((p.x >> 1) + (p.y >> 1), 1367947136)) << 3);
+    return sine(cycles(mul(s, 341449888), static_cast<u32>(107374184 + p.xy2), 1));
+}
+
+inline i32 height2(const Point& p) {
+    // Sine(Sine(2.387 xy) / (0.35 + (xy)^2) 0.159)
+    const i32 s = sine(static_cast<u32>(mul(p.xy, 640755456)) << 5);
+    return sine(cycles(mul(s, 341449888), static_cast<u32>(187904816 + p.xy2), 1));
+}
+
+inline i32 height3(const Point& p) {
+    // Sine(xy / (2 + |5 (x - 0.25) (y + 0.25)|) 6.366)
+    const i32 xys = mul((p.x >> 1) - 134217728, (p.y >> 1) + 134217728);  // Q27
+    return sine(cycles(mul(p.xy, 1708860160), static_cast<u32>((2 << 27) + 5 * absolute(xys)), 2));
+}
+
+inline i32 height4(const Point& p) {
+    // Sine(0.159 / (0.17 + |y - 0.25|) + 0.477 / (0.35 + |(x + 0.5) (y + 1.5)|)),
+    // as 0.159 (1 / near + 3 / far): Plaits' 0.477 is 3 x 0.159 to 3e-8.
+    const Inverse near = inverse(static_cast<u32>(91268056 + absolute((p.y >> 1) - 134217728)));  // Q29
+    const Inverse far = inverse(static_cast<u32>(
+        93952408 + 2 * absolute(mul((p.x >> 1) + 268435456, (p.y >> 1) + 805306368))));            // Q28
+    const i32 sum = (near.m >> (5 - near.shift)) + (far.m >> (6 - far.shift)) * 3;                  // Q27
+    return sine(static_cast<u32>(mul(sum, 341449888)) << 5);
+}
+
+// Terrains 5 to 7 are the wavetable banks 2, 1 and 0.
 inline i32 height(const Point& p, u32 index) {
-    const i32 x = p.x, y = p.y;
     switch (index) {
-        case 0: {
-            // (Squash(Sine(1.273 x), 2) - Sine(0.637 y (x + 1.571))) 0.57
-            const i32 a = sine(static_cast<u32>(mul(x, 1366873344)) << 3);
-            // Squash: 2a / (1 + |2a|); 2a in Q29 is a's Q30 value.
-            const Inverse r = inverse(static_cast<u32>(kOne29 + absolute(a)));
-            const i32 squashed = mul(a, r.m) * static_cast<i32>(1u << r.shift);
-            const i32 b = sine(static_cast<u32>(mul(mul(y, (x >> 1) + 843424192), 1367947136)) << 4);
-            return mul(squashed - b, 1224065664);
-        }
-        case 1: {
-            // Sine(Sine(0.637 (x + y)) / (0.2 + (xy)^2) 0.159)
-            const i32 s = sine(static_cast<u32>(mul((x >> 1) + (y >> 1), 1367947136)) << 3);
-            return sine(cycles(mul(s, 341449888), static_cast<u32>(107374184 + p.xy2), 1));
-        }
-        case 2: {
-            // Sine(Sine(2.387 xy) / (0.35 + (xy)^2) 0.159)
-            const i32 s = sine(static_cast<u32>(mul(p.xy, 640755456)) << 5);
-            return sine(cycles(mul(s, 341449888), static_cast<u32>(187904816 + p.xy2), 1));
-        }
-        case 3: {
-            // Sine(xy / (2 + |5 (x - 0.25) (y + 0.25)|) 6.366)
-            const i32 xys = mul((x >> 1) - 134217728, (y >> 1) + 134217728);  // Q27
-            return sine(cycles(mul(p.xy, 1708860160), static_cast<u32>((2 << 27) + 5 * absolute(xys)), 2));
-        }
-        case 4: {
-            // Sine(0.159 / (0.17 + |y - 0.25|) + 0.477 / (0.35 + |(x + 0.5) (y + 1.5)|)),
-            // as 0.159 (1 / near + 3 / far): Plaits' 0.477 is 3 x 0.159 to 3e-8.
-            const Inverse near = inverse(static_cast<u32>(91268056 + absolute((y >> 1) - 134217728)));  // Q29
-            const Inverse far = inverse(static_cast<u32>(
-                93952408 + 2 * absolute(mul((x >> 1) + 268435456, (y >> 1) + 805306368))));            // Q28
-            const i32 sum = (near.m >> (5 - near.shift)) + (far.m >> (6 - far.shift)) * 3;            // Q27
-            return sine(static_cast<u32>(mul(sum, 341449888)) << 5);
-        }
-        default:
-            // Terrains 5 to 7: the wavetable banks 2, 1 and 0.
-            return waves(x, y, 7 - index);
+        case 0: return height0(p);
+        case 1: return height1(p);
+        case 2: return height2(p);
+        case 3: return height3(p);
+        case 4: return height4(p);
+        default: return waves(p.x, p.y, 7 - index);
     }
+}
+
+// The same for an index known when compiling, without the switch.
+template <unsigned kIndex>
+inline i32 height(const Point& p) {
+    return kIndex == 0 ? height0(p) : kIndex == 1 ? height1(p) : kIndex == 2 ? height2(p)
+         : kIndex == 3 ? height3(p) : kIndex == 4 ? height4(p) : waves(p.x, p.y, 7 - kIndex);
 }
 
 // stmlib's fast_rsqrt_carmack of a norm in Q27 (its float bit trick on the
@@ -185,6 +200,25 @@ class WaveTerrainEngine {
 
         terrain::PathRamp e(epsilon_, epsilon), a(amplitude_, amplitude);
         Ramp offset(offset_, offset_target_), z(terrain_, terrain_target_);
+        // Past a note's first chunk, while no control moves, every ramp
+        // holds and the terrains are known for the chunk: a loop for each.
+        const u32 held_terrain = static_cast<u32>(terrain_) >> 28;
+        if (e.step == 0 && a.step == 0 && offset.step == 0 && z.step == 0 && held_terrain < 7) {
+            switch (held_terrain) {
+                case 0: run_held<0>(out, aux, want_aux); break;
+                case 1: run_held<1>(out, aux, want_aux); break;
+                case 2: run_held<2>(out, aux, want_aux); break;
+                case 3: run_held<3>(out, aux, want_aux); break;
+                case 4: run_held<4>(out, aux, want_aux); break;
+                case 5: run_held<5>(out, aux, want_aux); break;
+                default: run_held<6>(out, aux, want_aux); break;
+            }
+            epsilon_ = epsilon;
+            amplitude_ = amplitude;
+            offset_ = offset_target_;
+            terrain_ = terrain_target_;
+            return;
+        }
         // While the amplitude and the offset hold, as past a note's first
         // chunk, the path's x scale a (1 - |offset|) is one factor, Q31.
         const bool held = a.step == 0 && offset.step == 0;
@@ -235,6 +269,38 @@ class WaveTerrainEngine {
         const i32 fp = static_cast<i32>(wide(f0, 843314880u) >> 31);  // pi f, Q30
         const i32 term = (2 << 29) - mul(mul(fp, fp), 687194752);                    // 2 - 0.32 (pi f)^2, Q29
         return static_cast<i32>(wide(fp, term) >> 29);
+    }
+
+    // The loop above with every ramp held on its state and the terrain
+    // index kZ: the same steps, the path in registers.
+    template <unsigned kZ>
+    void run_held(i32* out, i32* aux, bool want_aux) {
+        const i32 ej = epsilon_, aj = amplitude_, o = offset_;
+        const i32 x_scale = mul(amplitude_, kOne30 - absolute(offset_)) * 2;
+        const i32 zf = (terrain_ & 0xfffffff) << 3;
+        i32 x = x_, y = y_;
+        for (unsigned i = 0; i < kChunk; ++i) {
+            i32 height = 0;
+            u32 phase = 0;
+            for (unsigned j = 0; j < 2; ++j) {
+                x += mul(ej, y) * 2;
+                y -= mul(ej, x) * 2;
+                terrain::Point p;
+                p.y = mul(y, aj) * 2;
+                p.x = mul(x, x_scale) * 2 + o;
+                // xy for terrains 1 to 3, (xy)^2 for 1 and 2; unread elsewhere.
+                p.xy = kZ <= 3 ? mul(p.x, p.y) * 2 : 0;
+                p.xy2 = kZ <= 2 ? mul(p.xy, p.xy) : 0;
+                const i32 z0 = terrain::height<kZ>(p);
+                const i32 h = zf ? z0 + mul((terrain::height<kZ + 1>(p) >> 1) - (z0 >> 1), zf) * 2 : z0;
+                height += h >> 2;
+                phase += static_cast<u32>(p.y) + static_cast<u32>(h);
+            }
+            out[i] = height;
+            aux[i] = want_aux ? sine(phase) >> 1 : 0;
+        }
+        x_ = x;
+        y_ = y;
     }
 
     i32 x_, y_;                  // the path's state, Q29

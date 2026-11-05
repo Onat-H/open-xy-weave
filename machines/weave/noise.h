@@ -51,6 +51,21 @@ class ClockedNoise {
         sample_ = sample;
     }
 
+    // A chunk nobody hears: the clock moves and the chunk's draws are taken,
+    // one step of the generator for all 16, so that what shares it is
+    // unchanged. The held sample stays until the next edge after one is heard.
+    void skip(bool sync, u32 frequency, Random& random) {
+        if (frequency > static_cast<u32>(kOne31)) frequency = kOne31;
+        const Glide fm(static_cast<i32>(frequency_), static_cast<i32>(frequency));
+        // The ramp's 15 steps from frequency_ and its last, on the target.
+        const u32 sum = frequency_ * (kChunk - 1) + static_cast<u32>(fm.step) * ((kChunk - 1) * kChunk / 2) + frequency;
+        if (sync) phase_ = 0;  // 1.0 and 0 step alike, within Q31
+        phase_ = (phase_ + sum) & 0x7fffffffu;
+        random.state = random.state * 2001863745u + 2210837584u;
+        frequency_ = frequency;
+        next_sample_ = sample_;
+    }
+
  private:
     u32 phase_;  // Q31, 0..1 (1.0 at a sync)
     i32 sample_, next_sample_;
@@ -103,9 +118,12 @@ class NoiseEngine {
         current_.g0 = current_.g1 = 0;
         current_.r = 0;
         current_.gain = 0;
+        held_.init();
     }
 
     void prepare(const Controls& c, u32 f0) {
+        sync_ = (c.trigger & kTriggerRisingEdge) != 0;
+        if (held_.same(c, f0)) return;
         // HARMONICS: f1 is 48 h - 24 semitones from the note, 4 h - 2 octaves.
         interval_ = mul(c.harmonics, 4 << 24) - (2 << 24);  // Q24 octaves
         // The clock: note 152 timbre - 24 (TRIG patched), A4 at note 69.
@@ -122,14 +140,17 @@ class NoiseEngine {
         // q = 0.5 2^(10 morph), Q21.
         q_target_ = noise::fixed_of(noise::exp2(mul(c.morph, 10 << 24)), 20);
         mode_target_ = c.harmonics;
-        sync_ = (c.trigger & kTriggerRisingEdge) != 0;
     }
 
     void render(unsigned chunk, u32 f0, i32* out, i32* aux, bool want_out, bool want_aux) {
         const bool sync = sync_ && chunk == 0;
         i32 noise[2][kChunk];
         clocked_noise_[0].render(sync, clock_f_, random_, noise[0]);
-        clocked_noise_[1].render(sync, clock_1_, random_, noise[1]);
+        if (want_aux) {
+            clocked_noise_[1].render(sync, clock_1_, random_, noise[1]);
+        } else {
+            clocked_noise_[1].skip(sync, clock_1_, random_);
+        }
         if (!want_out && !want_aux) {
             for (unsigned i = 0; i < kChunk; ++i) out[i] = aux[i] = 0;
             return;
@@ -142,6 +163,10 @@ class NoiseEngine {
         // that moves, it interpolates the coefficients toward the chunk's end
         // instead (exactly only if a cutoff crosses a quarter of the sample rate).
         const bool moving = f0 != f0_ || f1 != f1_ || q_target_ != q_;
+        if (!moving && mode_ == mode_target_ && !want_aux) {
+            run_held(noise[0], out, aux);
+            return;
+        }
         bool exact = moving && q_ == 0;
         noise::NoiseCoefficients target = current_;
         noise::SvfCoefficients to_0 = lp_hp_filter_, to_1 = bp_filter_;
@@ -212,6 +237,23 @@ class NoiseEngine {
     }
 
     Random random_;
+    // The loop above while the filter and the mode rest and only OUT is heard.
+    void run_held(const i32* noise, i32* out, i32* aux) {
+        const i32 m = mode_, level = current_.gain;
+        const i32 hp_gain = m > kOne30 ? (kOne30 - m) * 2 : 0;
+        const i32 lp_gain = m < kOne30 ? kOne31 - m * 2 : 0;
+        const i32 bp_gain = m < kOne30 ? m * 2 : (kOne31 - m) * 2;
+        for (unsigned i = 0; i < kChunk; ++i) {
+            const i32 in = clamp(mul(noise[i], level) >> 1, -noise::Svf::kLimit, noise::Svf::kLimit);
+            i32 lp;
+            const i32 bp = lp_hp_filter_.process(in, lp);
+            const i32 hp = lp_hp_filter_.high_pass_quarter(in, bp, lp);
+            const i32 o = mul(hp_gain, hp) + (mul(bp_gain, bp) >> 2) + (mul(lp_gain, lp) >> 2);
+            out[i] = clamp(o, -(1 << 22), (1 << 22) - 1) * 512;
+            aux[i] = 0;
+        }
+    }
+
     noise::ClockedNoise clocked_noise_[2];
     noise::Svf lp_hp_filter_, bp_filter_;  // bp_filter_[1]; bp_filter_[0] is lp_hp_filter_
     u32 f0_, f1_, q_;                      // the last chunk's cutoffs, Q32, and q, Q21
@@ -220,6 +262,7 @@ class NoiseEngine {
     // Per block.
     i32 interval_;  // f1 / f0, Q24 octaves
     u32 clock_f_, clock_1_;
+    HeldControls held_;
     u32 q_target_;
     i32 mode_target_;
     bool sync_;

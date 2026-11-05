@@ -44,10 +44,14 @@ class ModalEngine {
         trigger_ = 0;
         harmonics_ = brightness_ = damping_ = amplitude_ = 0;
         excitation_shift_ = q_sqrt_ = transposition(0);
+        shift_ = 0;
+        held_.init();
     }
 
     void prepare(const Controls& c, u32) {
         trigger_ = c.trigger;
+        shift_ = c.rate_shift;
+        if (held_.same(c, 0)) return;
         harmonics_ = c.harmonics;
         if (settle_) {
             harmonics_lp_ = harmonics_;
@@ -69,6 +73,7 @@ class ModalEngine {
     // OUT rings from the impulse AUX holds: both are always computed.
     void render(unsigned chunk, u32 f0, i32* out, i32* aux, bool, bool) {
         harmonics_lp_ += mul(harmonics_ - harmonics_lp_, 21474836);  // ONE_POLE 0.01, once a render
+        if (shift_) harmonics_lp_ += mul(harmonics_ - harmonics_lp_, 21474836);  // a chunk lasts twice as long
         const bool trigger = chunk == 0 && (trigger_ & kTriggerRisingEdge);
         if (trigger) {  // every mode rings again, and is tuned
             for (unsigned b = 0; b < kBatches; ++b) ringing_[b] = true;
@@ -141,7 +146,9 @@ class ModalEngine {
         // q = 500 q_sqrt^2 as a mantissa and an exponent: q_m / 2^32 times 2^q_e.
         u32 q_m = static_cast<u32>(wide(static_cast<u32>(q_sqrt_.mantissa), static_cast<u32>(q_sqrt_.mantissa)) >> 30);  // Q32
         q_m = static_cast<u32>(wide(q_m, 4194304000u) >> 32);  // 500 / 512
-        i32 q_e = 2 * q_sqrt_.shift + 9;
+        // At half the rate a mode's f is twice as many cycles a sample; a
+        // resonance of the same size needs half the q.
+        i32 q_e = 2 * q_sqrt_.shift + 9 - static_cast<i32>(shift_);
         const unsigned q_shift = static_cast<unsigned>(clz32(q_m));
         q_m <<= q_shift;
         q_e -= static_cast<i32>(q_shift);
@@ -150,12 +157,20 @@ class ModalEngine {
         const i32 q_loss = mul(b + mul(b, kOne31 - b), 1825361101) + 322122547;
 
         __INT64_TYPE__ stretch = 1 << 29;  // the stretch factor, Q29
+        bool audible = false;  // in this group, at half the rate: below Nyquist
         for (unsigned k = 0; k < kModes; ++k) {
             // (k + 1) f0 times the stretch, below 0.499; Q32.
             const physical::u64 partial = wide(wide(f, static_cast<u32>(stretch >> 3)) >> 26, k + 1);
             const u32 mode_f = partial >= 2143188736u ? 2143188736u : static_cast<u32>(partial);
+            audible = audible || partial < 2143188736u;
+            if (k % kBatch == kBatch - 1) {
+                if (shift_ && !audible) ringing_[k / kBatch] = false;
+                audible = false;
+            }
             if (ringing_[k / kBatch]) {
-                gain_[k] = mul(kModalAmplitude[k], mode_f ? static_cast<i32>(0x80000000u - mode_f) : kOne31) >> 1;  // (1 - 2 f), Q30
+                // (1 - 2 f) at the full rate's f; at half the rate a mode past Nyquist is silent.
+                const u32 fade_f = mode_f >> shift_;
+                gain_[k] = shift_ && partial >= 2143188736u ? 0 : mul(kModalAmplitude[k], fade_f ? static_cast<i32>(0x80000000u - fade_f) : kOne31) >> 1;
                 // r = 1 / (1 + f q), Q31; it sets only the decay, whose
                 // precision needs no more than a coarse reciprocal.
                 const i32 down = 32 - q_e;
@@ -230,5 +245,7 @@ class ModalEngine {
     u32 trigger_;
     i32 harmonics_, brightness_, damping_, amplitude_;
     Transposition excitation_shift_, q_sqrt_;
+    u32 shift_;  // Controls' rate_shift
+    HeldControls held_;
 };
 }  // namespace weave

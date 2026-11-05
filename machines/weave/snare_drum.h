@@ -44,6 +44,7 @@ class AnalogSnareDrum {
         noise_filter_.init();
         f0_ = 0;
         q_ = 0;
+        modes_ = 2;
     }
 
     // Per block: TIMBRE (tone), MORPH (decay), HARMONICS (snappy), accent.
@@ -68,6 +69,7 @@ class AnalogSnareDrum {
             gain_[2] = gain_[3] = gain_[4] = 0;
         } else {  // what the 808 could have been with extra modes
             i32 t = (tone - 1431656448) * 3;
+            modes_ = kModes;
             gain_[0] = 402653184 - mul(t, 134217728);  // 1.5 - 0.5 t
             gain_[1] = 577136230 - mul(t, 187904819);  // 2.15 - 0.7 t
             for (int i = 2; i < kModes; ++i) {
@@ -97,6 +99,7 @@ class AnalogSnareDrum {
             noise_envelope_ = kOne30;  // 2.0, Q29
         }
         const i32 dry = kOne31 - snappy_;
+        const int modes = modes_;
         for (unsigned i = 0; i < kChunk; ++i) {
             // Q45 / Q46
             i32 pulse;
@@ -114,9 +117,11 @@ class AnalogSnareDrum {
             const i32 first = pulse - pulse_lp_ + mul(pulse, 12884902);  // + 0.006 pulse, Q27
             const i32 others = mul(pulse, 55834575);                     // 0.026 pulse
             i32 shell = 0;  // Q26
-            // Every mode rings, as in Plaits, even at no gain (TIMBRE below
-            // 2/3): raising TIMBRE brings in modes the strike already rang.
-            for (int k = 0; k < kModes; ++k) {
+            // The upper modes join once TIMBRE has passed 2/3 and then keep
+            // ringing, as in Plaits. Below it they have no gain; unlike
+            // Plaits' they have not rung either, so TIMBRE raised after the
+            // strike brings them in without its ring.
+            for (int k = 0; k < modes; ++k) {
                 const i32 excitation = k == 0 ? first : others;
                 i32 mode = resonator_[k].band_pass(excitation);
                 if (excitation) mode += mul(excitation, exciter_leak_);
@@ -150,6 +155,7 @@ class AnalogSnareDrum {
     Svf resonator_[kModes];  // Q27
     Svf noise_filter_;       // Q26
     u32 f0_, q_;             // q Q8
+    int modes_;              // the modes that ring
     // Per block.
     i32 noise_envelope_decay_, exciter_leak_, snappy_, pulse_height_;
     i32 gain_[kModes];       // Q28
@@ -301,12 +307,14 @@ class SnareDrumEngine {
         synthetic_.init();
         random_.init();
         trigger_ = false;
+        held_.init();
     }
 
     void prepare(const Controls& c, u32) {
+        trigger_ = (c.trigger & kTriggerRisingEdge) != 0;
+        if (held_.same(c, 0)) return;
         analog_.prepare(c.timbre, c.morph, c.harmonics, c.accent);
         synthetic_.prepare(c.timbre, c.morph, c.harmonics, c.accent);
-        trigger_ = (c.trigger & kTriggerRisingEdge) != 0;
     }
 
     // OUT and AUX are independent; an unheard one's noise draws are skipped.
@@ -332,5 +340,6 @@ class SnareDrumEngine {
     drums::SyntheticSnareDrum synthetic_;
     Random random_;
     bool trigger_;
+    HeldControls held_;
 };
 }  // namespace weave

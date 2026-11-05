@@ -78,26 +78,29 @@ class GrainletOscillator {
         Ramp carrier(static_cast<i32>(carrier_frequency_), static_cast<i32>(carrier_frequency));
         Ramp formant(static_cast<i32>(formant_frequency_), static_cast<i32>(formant_frequency));
         i32 next_sample = next_sample_;
+        u32 carrier_phase = carrier_phase_, formant_phase = formant_phase_;
         for (unsigned i = 0; i < kChunk; ++i) {
             i32 this_sample = next_sample;
             next_sample = 0;
             const u32 f0 = static_cast<u32>(carrier.next()), f1 = static_cast<u32>(formant.next());
-            const u32 previous = carrier_phase_;
-            carrier_phase_ += f0;
-            if (carrier_phase_ < previous) {
-                const i32 reset_time = edge_.at(carrier_phase_, f0);
+            const u32 previous = carrier_phase;
+            carrier_phase += f0;
+            if (carrier_phase < previous) {
+                const i32 reset_time = edge_.at(carrier_phase, f0);
                 const u32 late = static_cast<u32>(mul(static_cast<i32>(f1), kOne31 - reset_time));
-                const i32 before = grainlet(0xffffffffu, formant_phase_ + late, shape);
+                const i32 before = grainlet(0xffffffffu, formant_phase + late, shape);
                 const i32 discontinuity = grainlet(0, 0, shape) - before;
                 this_sample += mul(discontinuity, this_blep(reset_time));
                 next_sample += mul(discontinuity, next_blep(reset_time));
-                formant_phase_ = static_cast<u32>(mul(static_cast<i32>(f1), reset_time));
+                formant_phase = static_cast<u32>(mul(static_cast<i32>(f1), reset_time));
             } else {
-                formant_phase_ += f1;
+                formant_phase += f1;
             }
-            next_sample += grainlet(carrier_phase_, formant_phase_, shape);
+            next_sample += grainlet(carrier_phase, formant_phase, shape);
             out[i] = this_sample >> 1;
         }
+        carrier_phase_ = carrier_phase;
+        formant_phase_ = formant_phase;
         carrier_frequency_ = static_cast<u32>(carrier.value);
         formant_frequency_ = static_cast<u32>(formant.value);
         next_sample_ = next_sample;

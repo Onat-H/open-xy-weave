@@ -165,10 +165,13 @@ class ParticleEngine {
         diffuser_.init();
         post_filter_.init();
         post_f_ = 0;
+        held_.init();
     }
 
     void prepare(const Controls& c, u32) {
         using noise::Float;
+        sync_ = (c.trigger & kTriggerRisingEdge) != 0;
+        if (held_.same(c, 0)) return;
         // density = NoteToFrequency(60 + 72 timbre^2)^2 / 6.
         const i32 t2 = mul(c.timbre, c.timbre);
         const Float density_sqrt = noise::times(noise::make(kA4, -32), noise::exp2(mul(t2, 6 << 24) - 12582912));  // 2^(6 t^2 - 0.75) A4
@@ -192,7 +195,6 @@ class ParticleEngine {
         }
         amount_ = mul(mul(diffusion, diffusion), 1717986918);  // 0.8 diffusion^2
         rt_ = (diffusion >> 1) + (1 << 29);                    // 0.5 diffusion + 0.25
-        sync_ = (c.trigger & kTriggerRisingEdge) != 0;
     }
 
     void render(unsigned chunk, u32 f0, i32* out, i32* aux, bool want_out, bool want_aux) {
@@ -248,5 +250,6 @@ class ParticleEngine {
     noise::ParticleControls controls_;
     i32 amount_, rt_;
     bool sync_;
+    HeldControls held_;
 };
 }  // namespace weave
