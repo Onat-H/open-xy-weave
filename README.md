@@ -369,32 +369,33 @@ overstates chord and strmach most; Eco off renders the same samples:
 
 | Model | Full rate | Eco | Model, without Eco | Full rate |
 | --- | --- | --- | --- | --- |
-| terrain | 10.0% | 6.0% | hihat | 5.6% |
-| add | 8.3% | 5.5% | dust | 5.2% |
-| 6op 1, 2, 3 | 7.5-7.6% | 5.1-5.4% | kick | 5.1% |
-| chord | 13.0% | 5.0% | snare | 3.9% |
+| terrain | 10.0% | 6.3% | hihat | 5.7% |
+| add | 8.3% | 5.7% | dust | 5.4% |
+| 6op 1, 2, 3 | 7.5-7.6% | 5.3-5.5% | kick | 5.3% |
+| chord | 13.0% | 5.2% | snare | 4.0% |
 | swarm | 6.0% | 5.0% | speech | 3.6% |
-| strmach | 9.3% | 4.8% | noise | 3.5% |
+| strmach | 9.3% | 4.8% | noise | 3.6% |
 | vcf | 8.7% | 4.8% | | |
-| pd | 6.2% | 4.5% | | |
-| grain | 5.9% | 4.3% | | |
-| string | 6.2% | 4.1% | | |
-| modal | 5.4% | 4.0% | | |
-| va | 4.6% | 3.7% | | |
+| pd | 6.2% | 4.8% | | |
+| grain | 5.9% | 4.5% | | |
+| string | 6.2% | 4.2% | | |
+| modal | 5.4% | 4.1% | | |
+| va | 4.6% | 3.8% | | |
 | wshp | 4.5% | 3.5% | | |
-| fm | 3.3% | 2.9% | | |
+| fm | 3.3% | 3.1% | | |
 | chip | 3.0% | 2.7% | | |
-| wtbl | 2.9% | 2.6% | | |
+| wtbl | 2.9% | 2.7% | | |
 
 The SDK recommends at most 3.5%; on the same run stock's Simple is 1.6%, fm2op
-at most 3.0%, Karplus at most 3.3% and Macro Osc at most 4.1%. fm's 3.3% holds
+at most 3.3%, Karplus at most 3.4% and Macro Osc at most 4.1%. fm's 3.3% holds
 only without oversampling (see Port fidelity); oversampled, as with feedback,
-it was 8.3%. Aux between 0 and 100 renders both outputs: va goes from 3.7% to
-about 5.6%. The run moves each control from these defaults on va alone, so
+it was 8.3%. Aux between 0 and 100 renders both outputs: va goes from 3.8% to
+about 5.7%. The run moves each control from these defaults on va alone, so
 other models' other settings are not measured, nor is polyphony. On the device,
-Eco keeps several voices stable beside a playing track. A figure can move by
-several tenths between builds without its model's code changing: hihat has
-measured from 5.5% to 6.4%, so a small change between two runs proves little.
+Eco keeps several voices stable beside a playing track. Three runs of one
+build agree to within 0.05, but a figure can move by several tenths between builds
+without its model's code changing: hihat has measured from 5.5% to 6.4%, so a small
+change between two builds proves little.
 The figures are block means, so they do not show the work of a note's start.
 
 `sdk.py test`'s host estimate, about 41,000 instructions, understates the
