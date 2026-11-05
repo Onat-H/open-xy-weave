@@ -1,45 +1,74 @@
-// The loom (tools/panel.py draws it). Each element carries the grey of the
-// header column whose control moves it: the frame's top beam is the model, the warp
-// Harmonic, the shuttle Timbre and the weft Morph. The weft is the sound: the
-// selected model's own engine, rendered here at a display frequency whenever
-// a control changes, OUT as a thread and AUX as beads. A note sends the
-// shuttle across, weaving the wave in behind it, and adds a row of fabric.
+// The screen: one wave across the warp. The wave is the sound: the selected
+// model's own engine, run here at a display frequency, OUT and AUX mixed as
+// Aux mixes them, so it lies flat where nothing is heard. A note raises it,
+// with an accent easing out over 0.15 s; it holds while the note does and
+// falls once the note is released, and the drums, the string and modal die
+// away as their Morph lets them. While it sounds, the engine runs on: noise
+// flickers, grains, chords and envelopes move, and a steady wave drifts
+// slowly along. Without sound it stays flat, whatever a control does. Harmonic
+// spaces the warp's threads, and each lights where the wave swings past it.
 #include "display.h"
 #include "core.h"
+#include "output.h"
 
 namespace weave {
 // Node numbers, as tools/panel.py lays out the artwork.
-const u32 kBar = 2, kBeamFlat = 10, kBeamArch = 11, kClothBeam = 12, kPosts = 13, kBeamDouble = 107, kBeamComb = 109,
-          kBeamBars = 110, kBeamSteps = 111, kBeamLater = 112;
-const u32 kWarp = 15, kWarpCount = 34, kFabric = 49, kFabricRows = 7, kBeads = 56, kBeadCount = 32;
-const u32 kOver = 88, kOverCount = 8, kShuttle = 96, kShuttleParts = 8, kArcs = 104, kArcCount = 3;
-// Palette entries: the weft heard and not heard, as a thread and as beads.
-const u32 kHeard = 0, kQuiet = 1, kBeadHeard = 2, kBeadQuiet = 3;
+const u32 kBar = 2, kWarp = 10, kWarpCount = 34;
+// Palette entries: the wave at rest, quiet, sounding and struck, then the
+// warp's threads from dark to lit.
+const u32 kWaveRest = 0, kWaveQuiet = 1, kWaveSounding = 2, kWaveStruck = 3, kThreadDark = 4, kThreadShades = 8;
 
 namespace {
 namespace draw = opxy::draw;
 
-// A model's beam: one node, or fm's two rails; from chord on, one node each in model order.
-u32 beam_of(u32 model, u32 part) {
-    static const u32 first[6][2] = {{kBeamFlat, kBeamFlat}, {kBeamArch, kBeamArch}, {kBeamDouble, kBeamDouble + 1},
-                                    {kBeamComb, kBeamComb}, {kBeamBars, kBeamBars}, {kBeamSteps, kBeamSteps}};
-    return model < 6 ? first[model][part] : kBeamLater + model - 6;
-}
-
-// Geometry in pixels. The weft spans 63 samples from kLeft to kRight.
-const i32 kLeft = 40, kRight = 360, kCentre = 112, kShuttleStart = 2, kShuttleRest = 398, kTail = 38;
+// Geometry in pixels. The wave spans 63 samples from kLeft to kRight about
+// kCentre, at most kReach either way; its halves are drawn at scale 2 about
+// their origins.
+const i32 kLeft = 40, kRight = 440, kCentre = 129, kReach = 82, kTop = 44;
 const i32 kStep = (kRight - kLeft) * draw::unit / 62;
-const u32 kThreadPoints = 63;
-const i32 kSettle = 154;  // the shuttle's run, Q10 seconds (0.15 s)
+const u32 kPoints = 63;
+const i32 kOrigins[2] = {140, 340};
 
-// The waves: 1/64 cycle per sample, shaped as for a low note (55 Hz), so
-// the waveshaper's taming of high notes does not flatten the picture.
-const u32 kDisplayFrequency = 67108864u;
+// The waves: 1/64 cycle per sample, shaped as for a low note (55 Hz), so the
+// waveshaper's taming of high notes does not flatten the picture. The
+// frequency is 1/128 high, so a steady wave drifts along as the engine runs
+// on, about half a cycle a second.
+const u32 kDisplayFrequency = 67108864u + (67108864u >> 7);
 const u32 kTameFrequency = 5356535u;
+
+// Times, Q10 seconds: a window's interval while the engine runs, the accent's ease.
+const i32 kWindow = 34, kSettle = 154;
+// Levels, Q20: a note's, and below which the wave rests.
+const i32 kFull = 1 << 20, kRest = 1 << 12;
+// A released note's fall, Q16 per second, as -30 dB in 3.45 / rate seconds.
+const i32 kRelease = 753664;
+// A wave whose peak is below this rests flat: about -72 dB, Q13.
+const i32 kFloor = 2;
+// With the voices' level: its fall between peaks (-30 dB in 0.1 s), a released
+// note's fall (-30 dB in 0.6 s; the sound ends sooner if stock stops the voice),
+// and full scale's Q31 peak as a Q20 level (outputPeakQ31 / 2^20).
+const i32 kMeterFall = 2260992, kMeteredRelease = 376832, kPeakUnit = 466;
+// How long a silent window waits before the engine is struck again, Q10 s.
+const i32 kStrikeAgain = 1536;
 
 opxy::i16 q13(i32 q29) {
     const i32 v = q29 >> 16;
     return static_cast<opxy::i16>(clamp(v, -16384, 16383));
+}
+
+u32 root(u32 x) {  // floor(sqrt(x))
+    u32 r = 0, bit = 1u << 30;
+    while (bit > x) bit >>= 2;
+    while (bit) {
+        if (x >= r + bit) {
+            x -= r + bit;
+            r = (r >> 1) + bit;
+        } else {
+            r >>= 1;
+        }
+        bit >>= 2;
+    }
+    return r;
 }
 
 // The engine the screen renders with: one for every display, as the screen
@@ -47,35 +76,89 @@ opxy::i16 q13(i32 q29) {
 // not belong on the GUI's stack; zero-initialized, it needs no constructor.
 Engines display_engine;
 LargeEngines display_large;
+Limiter display_limiters[2];
 
-// One settling block, then two cycles at every other sample.
-void render_waves(DisplayState& state, u32 model, const Controls& controls) {
+// A window of the wave: two cycles at every other sample, OUT and AUX after
+// Plaits' gains, mixed as Aux mixes them. A restart starts the engine afresh,
+// struck by a note or, woken by a control, settled for a block first.
+void window(DisplayState& state, u32 model, const Controls& controls, i32 aux_mix, bool restart, bool struck, bool metered) {
     Engines& engine = display_engine;
     engine.large = &display_large;
-    engine_init(engine, model);
-    i32 out[kChunk], aux[kChunk];
+    if (restart) {
+        engine_init(engine, model);
+        display_limiters[0].init();
+        display_limiters[1].init();
+    }
+    const bool want_out = aux_mix < kOne31, want_aux = aux_mix > 0;
+    const u32 settle = restart && !struck ? 1 : 0;
+    i32 peak = 0;
     u32 n = 0;
-    for (u32 block = 0; block < 3; ++block) {
+    for (u32 block = 0; block < settle + 2; ++block) {
         Controls c = controls;
-        c.trigger = block == 0 ? kTriggerRisingEdge | kTriggerHigh : kTriggerHigh;
+        c.trigger = restart && block == 0 ? kTriggerRisingEdge | kTriggerHigh : kTriggerHigh;
         engine_prepare(engine, model, c, kTameFrequency);
         for (u32 chunk = 0; chunk < kChunks; ++chunk) {
-            engine_render(engine, model, chunk, kDisplayFrequency, out, aux, true, true);
-            if (block == 0) continue;
+            i32 out[kChunk], aux[kChunk], o[kChunk], a[kChunk];
+            engine_render(engine, model, chunk, kDisplayFrequency, out, aux, want_out, want_aux);
+            if (want_out) post<kChunk>(display_limiters[0], out, kOutGain[model], o);
+            if (want_aux) post<kChunk>(display_limiters[1], aux, kAuxGain[model], a);
+            if (block < settle) continue;
             for (u32 i = 0; i < kChunk; i += 2, ++n) {
-                state.out[n] = q13(out[i]);
-                state.aux[n] = q13(aux[i]);
+                const i32 heard = !want_aux ? o[i] : !want_out ? a[i] : o[i] + mul(a[i] - o[i], aux_mix);
+                state.wave[n] = q13(heard);
+                peak = maximum(peak, absolute(static_cast<i32>(state.wave[n])));
             }
         }
     }
+    // The recent peak: at once on a restart or a louder window, else falling.
+    // It sets the wave's height at about 8 dB a second; with the voices' level
+    // setting the height it only scales the shape, at about 75 dB a second.
+    state.peak = restart ? peak : maximum(peak, state.peak - (state.peak >> (metered ? 2 : 5)));
+    ++state.version;
+    state.live = 1;
 }
 
-// A Q13 sample's height on the loom, Q10 pixels: 34 px for full scale.
-i32 height(i32 sample) { return clamp(kCentre * draw::unit - ((sample * 17) >> 2), 56 * draw::unit, 168 * draw::unit); }
+// A peak's height on the screen, Q10 pixels: 78 px for Plaits' usual 0.6 of
+// full scale, by the square root of the level, so quiet models still show
+// their shape but smaller.
+i32 peak_height(i32 peak) {
+    const u32 ratio = static_cast<u32>(minimum(peak, 8192)) * 65536u / 4915u;  // peak / 0.6, Q16
+    return minimum(static_cast<i32>((78u * static_cast<u32>(draw::unit) * root(ratio)) >> 8), kReach * draw::unit);
+}
+
+// How fast a model's own sound dies away, Q16 per second (see kRelease); 0
+// for those that sound while the note is held. As measured on the voice at
+// note 60, the drums and modal reach -30 dB at Morph 0 in kick 44 ms, snare
+// 48 ms, hihat 28 ms and modal 45 ms, and 6.3, 6.2, 6.7 and 7.5 octaves
+// longer at Morph 1: the screen's engine, a window every 33 ms, plays them
+// about 11 times too slowly to show it. The string's engine dies away on the
+// screen about as fast as it sounds, so it needs none.
+i32 decay_rate(u32 model, i32 morph) {
+    u32 rate, slope;  // Q16 per second at Morph 0; octaves at Morph 1, Q8
+    switch (model) {
+        case kBassDrum: rate = 5138022u; slope = 1613u; break;
+        case kSnareDrum: rate = 4710400u; slope = 1587u; break;
+        case kHiHat: rate = 8075264u; slope = 1708u; break;
+        case kModal: rate = 5024427u; slope = 1920u; break;
+        default: return 0;
+    }
+    const u32 octaves = (slope * (static_cast<u32>(morph) >> 15)) >> 8;  // Q16
+    rate >>= octaves >> 16;
+    const u32 fraction = octaves & 0xffffu;  // between octaves, linearly
+    return static_cast<i32>(rate - ((((rate >> 1) >> 6) * (fraction >> 6)) >> 4));
+}
+
+// A level (Q20) after dt (Q10 s) of falling at rate (Q16 per second).
+i32 fall(i32 level, i32 rate, i32 dt) {
+    if (rate <= 0 || dt <= 0 || level <= 0) return level;
+    const i32 x = ((rate >> 6) * dt) >> 10;  // rate * dt, Q10
+    const i32 next = (level * ((draw::unit << 10) / (draw::unit + x))) >> 10;
+    return next < 64 ? 0 : next;
+}
 
 i32 sample_x(u32 i) { return kLeft * draw::unit + static_cast<i32>(i) * kStep; }
 
-// Half of the weft as a thin closed ribbon about its origin, drawn at scale 2.
+// Half of the wave as a thin closed ribbon about its origin, drawn at scale 2.
 void ribbon(Frame::path_type& path, const i32* ys, u32 first, i32 origin, u32 key) {
     if (path.key == key) return;
     const i32 offset = 307;  // 0.3 px either side of the wave
@@ -148,6 +231,7 @@ u32 warp(u32 model, i32 harmonics, i32* xs) {
 
 inline void display_reset(DisplayState& state) {
     state.header.reset();
+    state.notes.reset();
     state.initialized = 0;
 }
 
@@ -168,107 +252,118 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
                                kTriggerHigh, kAccent};
     const i32 aux_mix = unipolar(input.slots[4]);
     const bool fresh = !state.initialized || state.track != input.track;
-    const i32 key[4] = {static_cast<i32>(model), controls.harmonics, controls.timbre, controls.morph};
-    if (fresh || key[0] != state.key[0] || key[1] != state.key[1] || key[2] != state.key[2] || key[3] != state.key[3]) {
-        render_waves(state, model, controls);
-        for (u32 i = 0; i < 4; ++i) state.key[i] = key[i];
-        ++state.version;
-    }
+    const bool still = input.reduced_motion != 0;
+    const i32 dt = fresh ? 0 : draw::clamp(input.elapsed, 0, 205);  // at most 0.2 s a frame
+    state.notes.update(input);
 
-    // A note sends the shuttle across and weaves another row of fabric.
+    // What changed: a note, a control, the model.
+    const i32 key[5] = {static_cast<i32>(model), controls.harmonics, controls.timbre, controls.morph, aux_mix};
+    bool turned = false;
+    for (u32 i = 0; i < 5; ++i) turned = turned || key[i] != state.key[i];
+    const bool other_model = key[0] != state.key[0];
+    for (u32 i = 0; i < 5; ++i) state.key[i] = key[i];
+    // The voices' level: only once their count moves, so never in the browser
+    // preview, and not with reduced motion, whose wave jumps with the note.
+    if (fresh || other_model) meter.peak[model] = 0;
+    const u32 beat = meter.beat;
+    if (fresh) state.metered = 0;
+    else if (beat != state.beat) state.metered = 1;
+    state.beat = beat;
+    const bool metered = state.metered && !still;
+    const i32 taken = meter.peak[model];
+    meter.peak[model] = 0;
+    state.loud = !metered || fresh ? 0 : maximum(taken / kPeakUnit, fall(state.loud, kMeterFall, dt));
     if (fresh) {
+        state.level = state.hit = 0;
+        state.hit_time = 1 << 20;
+        state.live = 0;
+        state.since = 0;
         state.note_serial = input.note_serial;
-        state.flight = 0;
-        state.fabric = 0;
     }
     const bool note = !fresh && input.track < 8 && input.note_serial != state.note_serial;
+    state.note_serial = input.note_serial;
     if (note) {
-        // The run starts at the left post on this frame and moves from the next.
-        state.note_serial = input.note_serial;
-        state.flight = draw::unit;
-        state.flight_time = 0;
-        state.fabric = (state.fabric + 1) % kFabricRows;
+        state.level = kFull;
+        state.hit = still ? 0 : draw::unit;
+        state.hit_time = 0;
     }
-    if (input.reduced_motion) {
-        state.flight = 0;
-    } else if (state.flight > 0 && !note) {
-        const i32 dt = draw::clamp(input.elapsed, 0, kSettle);
-        state.flight_time += dt;
-        state.flight = state.flight_time >= kSettle ? 0
-            : draw::floor_q10(state.flight * static_cast<i32>(draw::page_header_detail::remaining(static_cast<u32>(dt)) >> 6));
+
+    // The level: full from a note, held while the note is, falling once it is
+    // released. Without the voices' level it also falls as fast as the model's
+    // own sound dies away, as far as that is known. Without note activity, a
+    // note counts as held for 0.3 s.
+    const bool held = input.held_notes <= 128 ? input.held_notes != 0 : state.hit_time < 307;
+    if (!note) {
+        state.hit_time = minimum(state.hit_time + dt, 1 << 20);
+        if (still) {
+            if (!held) state.level = 0;
+            state.hit = 0;
+        } else {
+            const i32 own = metered ? 0 : decay_rate(model, controls.morph);
+            state.level = fall(state.level, held ? own : maximum(own, metered ? kMeteredRelease : kRelease), dt);
+            state.hit = state.hit_time >= kSettle ? 0
+                : draw::floor_q10(state.hit * static_cast<i32>(draw::page_header_detail::remaining(static_cast<u32>(dt)) >> 6));
+        }
     }
+
+    // While the wave shows, the engine runs on, a window every 33 ms; with
+    // reduced motion it renders only what a note or a turn changed.
+    const i32 shown = metered ? minimum(state.level, state.loud) : state.level;
+    if (shown < kRest) state.live = 0;
+    state.since = minimum(state.since + dt, 1 << 20);
+    // The screen's engine can fall silent, played at a higher note than the
+    // voice's, while the voice still sounds: it is struck again.
+    const bool lost = metered && state.live && shown >= kRest && state.peak < kFloor && state.hit_time >= kStrikeAgain;
+    if (note || shown >= kRest) {
+        const bool restart = note || lost || other_model || !state.live;
+        if (restart || turned || (!still && state.since >= kWindow)) {
+            window(state, model, controls, aux_mix, restart, note || lost, metered);
+            state.since = 0;
+            if (lost) state.hit_time = 0;
+        }
+    }
+    // A note strikes at once, ahead of the voices' first block.
+    if (note && metered) state.loud = maximum(state.loud, state.peak << 7);
     state.initialized = 1;
     state.track = input.track;
 
-    // The weft, woven up to the shuttle's tail and still flat beyond it.
-    const i32 shuttle_x = kShuttleStart * draw::unit + (kShuttleRest - kShuttleStart) * (draw::unit - state.flight);
-    const i32 tail = shuttle_x - kTail * draw::unit;
-    i32 ys[kThreadPoints];
-    u32 woven = 0;
-    for (u32 i = 0; i < kThreadPoints; ++i) {
-        const bool in = sample_x(i) <= tail;
-        ys[i] = in ? height(state.out[i]) : kCentre * draw::unit;
-        woven += in;
+    // The wave: the window's shape at the height of what sounds, with the
+    // accent on top.
+    i32 height = 0;
+    if (state.peak >= kFloor && (metered ? minimum(state.level, state.loud) : state.level) >= kRest) {
+        const i32 heard = draw::floor_q10(peak_height(metered ? state.loud >> 7 : state.peak) * (state.level >> 10));
+        height = draw::floor_q10(heard * (draw::unit + (state.hit >> 2)));
     }
-    const u32 path_key = 1 + ((state.version & 0xffffffu) << 7) + woven;
-    ribbon(frame.paths[0], ys, 0, 120, path_key);
-    ribbon(frame.paths[1], ys, 31, 280, path_key);
-    const u32 out_shade = aux_mix < 1431655765 ? kHeard : kQuiet;  // OUT heard below two thirds of Aux
-    draw::place(frame, 0, 120 * draw::unit, kCentre * draw::unit, 2 * draw::unit, out_shade, draw::stroke);
-    draw::place(frame, 1, 280 * draw::unit, kCentre * draw::unit, 2 * draw::unit, out_shade, draw::stroke);
-    const u32 bead_shade = aux_mix > 715827883 ? kBeadHeard : kBeadQuiet;  // AUX heard above a third
-    for (u32 j = 0; j < kBeadCount; ++j) {
-        const u32 i = 2 * j;
-        const i32 y = sample_x(i) <= tail ? height(state.aux[i]) : kCentre * draw::unit;
-        draw::place(frame, kBeads + j, sample_x(i), y, draw::unit, bead_shade, draw::fill_and_stroke);
+    i32 ys[kPoints], swing = 0;
+    for (u32 i = 0; i < kPoints; ++i) {
+        const i32 y = height ? clamp(state.wave[i] * height / state.peak, -kReach * draw::unit, kReach * draw::unit) : 0;
+        ys[i] = kCentre * draw::unit - y;
+        swing = maximum(swing, absolute(y));
     }
+    const u32 path_key = 1 + ((state.version & 0xfffffu) << 11) + static_cast<u32>(height >> 6);
+    ribbon(frame.paths[0], ys, 0, kOrigins[0], path_key);
+    ribbon(frame.paths[1], ys, 31, kOrigins[1], path_key);
+    // Its shade follows how far it swings: a flat wave rests grey however loud the note.
+    const u32 wave_shade = swing < 4 * draw::unit ? kWaveRest : state.hit > 409 ? kWaveStruck
+                         : swing >= 24 * draw::unit ? kWaveSounding : kWaveQuiet;
+    for (u32 half = 0; half < 2; ++half)
+        draw::place(frame, half, kOrigins[half] * draw::unit, kCentre * draw::unit, 2 * draw::unit, wave_shade, draw::stroke);
 
-    // The frame shows the model by its top beam; the warp, Harmonic.
-    for (u32 other = 0; other < kModels; ++other)
-        if (other != model) {
-            draw::hide(frame, beam_of(other, 0));
-            draw::hide(frame, beam_of(other, 1));
-        }
-    draw::place(frame, beam_of(model, 0), 20 * draw::unit, 44 * draw::unit, draw::unit, 0, draw::keep);
-    draw::place(frame, beam_of(model, 1), 20 * draw::unit, model == kFm ? 49 * draw::unit + 410 : 44 * draw::unit,
-                draw::unit, 0, draw::keep);
-    draw::place(frame, kClothBeam, 20 * draw::unit, 178 * draw::unit, draw::unit, 0, draw::keep);
-    draw::place(frame, kPosts, 20 * draw::unit, 48 * draw::unit, draw::unit, 0, draw::keep);
-    draw::place(frame, kPosts + 1, 455 * draw::unit, 48 * draw::unit, draw::unit, 0, draw::keep);
+    // The warp: Harmonic spaces the threads; each lights where the wave swings past it.
     i32 warp_xs[kWarpCount];
     const u32 threads = warp(model, controls.harmonics, warp_xs);
+    const i32 accent = (state.hit * 3) >> 10;
     for (u32 k = 0; k < kWarpCount; ++k) {
-        if (k < threads) draw::place(frame, kWarp + k, warp_xs[k], 50 * draw::unit, draw::unit, 0, draw::keep);
-        else draw::hide(frame, kWarp + k);
-    }
-    // Every fourth warp thread passes over the weft where it is woven.
-    for (u32 m = 0; m < kOverCount; ++m) {
-        const u32 k = 2 + 4 * m;
-        const i32 x = k < threads ? warp_xs[k] : -draw::unit;
-        if (x < kLeft * draw::unit || x > kRight * draw::unit || x > tail) {
-            draw::hide(frame, kOver + m);
+        if (k >= threads) {
+            draw::hide(frame, kWarp + k);
             continue;
         }
-        const u32 i = static_cast<u32>((x - kLeft * draw::unit + kStep / 2) / kStep);
-        draw::place(frame, kOver + m, x, ys[i < kThreadPoints ? i : kThreadPoints - 1], draw::unit, 0, draw::keep);
-    }
-    for (u32 k = 0; k < kFabricRows; ++k) {
-        const i32 row = static_cast<i32>((k + state.fabric) % kFabricRows);
-        draw::place(frame, kFabric + k, 25 * draw::unit, (189 + 4 * row) * draw::unit, draw::unit, 0, draw::keep);
-    }
-
-    // The shuttle rides the weft at its tail, its pull arcs counting Timbre.
-    i32 shuttle_y = kCentre * draw::unit;
-    if (tail >= kLeft * draw::unit) {
-        const u32 i = static_cast<u32>((tail - kLeft * draw::unit) / kStep);
-        shuttle_y = draw::clamp(ys[i < kThreadPoints ? i : kThreadPoints - 1], 80 * draw::unit, 144 * draw::unit);
-    }
-    for (u32 p = 0; p < kShuttleParts; ++p)
-        draw::place(frame, kShuttle + p, shuttle_x, shuttle_y, draw::unit, 0, draw::keep);
-    const u32 arcs = controls.timbre < 214748365 ? 0 : controls.timbre < 858993459 ? 1 : controls.timbre < 1610612736 ? 2 : 3;
-    for (u32 a = 0; a < kArcCount; ++a) {
-        if (a < arcs) draw::place(frame, kArcs + a, shuttle_x, shuttle_y, draw::unit, 0, draw::keep);
-        else draw::hide(frame, kArcs + a);
+        const i32 i = clamp((warp_xs[k] - kLeft * draw::unit + kStep / 2) / kStep, 0, static_cast<i32>(kPoints) - 1);
+        const i32 swing = absolute(ys[i] - kCentre * draw::unit);
+        const i32 lit = minimum(swing * static_cast<i32>(kThreadShades) / (kReach * draw::unit) + accent,
+                                static_cast<i32>(kThreadShades) - 1);
+        draw::place(frame, kWarp + k, warp_xs[k], kTop * draw::unit, draw::unit, kThreadDark + static_cast<u32>(lit),
+                    draw::fill_and_stroke);
     }
 }
 }

@@ -7,8 +7,8 @@ after every DSP change, and `tools/cycles`, a bench machine for the Blackfin. `m
 `panel.svg.fragment` are generated: edit `tools/tables.py`, the engines'
 `tools/tables_<group>.py` or `tools/panel.py`, not their output. All 24 of
 Plaits' models are in `core.h`, their calls in `core.cpp`; each engine says in its header comment what it
-ports and keeps its helpers in its group's namespace (`weave::chords` ...). On the loom each element keeps the grey of the header column
-whose control moves it (README, Screen). Read README.md and use the [Open-XY SDK](https://github.com/etcetc000/open-xy)
+ports and keeps its helpers in its group's namespace (`weave::chords` ...). The screen is one wave across the warp, in greys
+(README, Screen). Read README.md and use the [Open-XY SDK](https://github.com/etcetc000/open-xy)
 on `staging`, normally checked out beside this repository as `../open-xy`.
 Adjust that path if the user already has the SDK elsewhere.
 The OP-XY build links no libgcc helpers: use `fixed.h`'s `clz32` and `wide()`

@@ -111,6 +111,16 @@ void engine_prepare(Engines& e, u32 model, const Controls& c, u32 f0);
 // One 16-sample chunk of OUT and AUX, Q29.
 void engine_render(Engines& e, u32 model, unsigned chunk, u32 f0, i32* out, i32* aux, bool want_out, bool want_aux);
 
+// What the voices play, for the screen. Each voice stores the loudest sample
+// of its block, per model so that the track on screen rarely reads another's,
+// and counts the block; the screen takes the peak each frame. In the browser
+// preview, audio and screen are separate instances and the count stands still.
+struct Meter {
+    volatile u32 beat;
+    volatile i32 peak[kModels];  // Q31
+};
+extern Meter meter;
+
 // stmlib's Limiter, for the models whose Plaits gain is negative: the signal
 // times the pre-gain, its peak followed (attack 0.05, release 0.00002 a
 // sample) and divided out above 1, then times 0.8. The division is a Newton

@@ -34,7 +34,7 @@ bank Plaits 1.2 added (Plaits itself lists that one first).
 | **hihat** | Analog hi-hat | Clocked noise in place of metallic noise | Filter cutoff | Decay | A more metallic hat |
 | **vcf** | Classic waveforms with filter | Resonance, none at 50, up to Q 48 at either end; a second stage below 65 | Cutoff, two octaves below the note to eight above | Saw, square, narrowing pulse; a sub-oscillator at either end | The first stage's high-pass |
 | **pd** | Phase distortion | The modulator's ratio, in FM's musical steps | Depth | Asymmetry | Phase modulation by the free-running modulator |
-| **6op 1**, **6op 2**, **6op 3** | Six-operator FM, Plaits' three factory banks | The patch, 32 a bank | Brightness: every modulator's level, up to 12 dB either way | Envelope speed, 16 times faster to 16 times slower | The same as OUT |
+| **6op 1**, **6op 2**, **6op 3** | Six-operator FM, Plaits' three factory banks | The patch, 32 a bank, from the next note as in Plaits | Brightness: every modulator's level, up to 12 dB either way | Envelope speed, 16 times faster to 16 times slower | The same as OUT |
 | **terrain** | Wave terrain | The terrain: five formulas and three wavetable banks, blended | The path's radius | The path's centre | A sine phase-modulated by height and path |
 | **strmach** | String machine | The chord, as chord's | Filters, and the ensemble (dry at 50) | Registration, saw 8' to square 8' | The other channel's notes |
 | **chip** | Chiptune | The chord the arpeggio walks | The pattern: up, down, up and down or random, over one, two or four octaves | Square sync | An NES-style triangle bass |
@@ -55,27 +55,54 @@ smoothed controls already at their values, as a running Plaits holds them.
 
 ## Screen
 
-A loom, drawn by [tools/panel.py](tools/panel.py) and moved by
-[display.cpp](machines/weave/display.cpp). Each element carries the grey of the
-header column whose control moves it, as stock OP-XY pages do:
+One wave across the warp, drawn by [tools/panel.py](tools/panel.py) and moved by
+[display.cpp](machines/weave/display.cpp).
 
-| Column | Grey | Element |
-| --- | --- | --- |
-| model | `#323232` | The frame's top beam, one shape a model: flat (va), arched (wshp), doubled (fm), toothed (grain), drawbars (add), terraces walking the banks 0 1 2 3 3 2 1 0 (wtbl), a rising triad (chord), syllables (speech), leaning hairs (swarm), a jagged edge (noise), sparse needles (dust), a taut string (string), bells (modal), a drum shell (kick), snare wires (snare), cymbals (hihat), a resonant low-pass curve (vcf), bent cosines (pd), six operators with the bank's first one, two or three raised (6op), hills (terrain), a row of strings (strmach), a square wave (chip) |
-| harmonic | `#646464` | The warp: va and grain double each thread as their two oscillators part; wshp spaces the threads by the selected waveshaper's curve; fm shows four threads per harmonic of its modulator's ratio; add gathers them into bumps; wtbl shows eight threads per bank it reads, paired where the banks step; the later models part their threads as va does |
-| timbre | `#969696` | The shuttle, with one to three pull arcs as Timbre rises |
-| morph | `#CDCDCD` | The weft: OUT as a thread, AUX as beads, and the fabric |
+The wave is the sound: the selected model's own engine, run at 1/64 cycle per
+sample and shaped as for a 55 Hz note, shows two cycles, OUT and AUX after
+Plaits' gains and mixed as Aux mixes them.
 
-The weft is the sound: whenever a control changes, the display renders the
-selected model's own engine at 1/64 cycle per sample, shaped as for a 55 Hz
-note, and shows two cycles. The output Aux lets you hear is drawn bold (thread)
-or filled (beads); the other thin or hollow. A note sends the shuttle across
-in 0.15 s, an exponential ease-out that weaves the wave in behind it, and adds a
-row of fabric; with reduced motion the shuttle stays at rest. The artwork is
-grayscale throughout, so the installer's grayscale option leaves it unchanged.
+| When | The wave |
+| --- | --- |
+| At rest | Flat and grey |
+| A note | Rises at once, white and a quarter too high, easing out over 0.15 s |
+| While the sound lasts | Its height follows the voices' level, so a patch or drum that dies away takes the wave with it though the key stays held; the engine runs on, so noise flickers, grains, chords and envelopes move, and a steady wave drifts along by about half a cycle a second |
+| After the release | Falls to -30 dB in 0.6 s, or at once when stock stops the voice |
+| A control turned or the model changed, with no sound | Stays flat |
+
+Each voice stores its block's peak, one sample in four, per model, where the
+screen reads it each frame. That level comes before the OP-XY's filter and
+envelope, so the screen does not see a slow attack or a long release, and a note
+held on another track with the same model can keep the wave up while a note is
+held here. The height follows the square root of the level, so a quiet setting
+shows smaller, but still shows its shape, and string and modal lie flat at Aux 100
+once their excitation has passed.
+
+The screen's engine renders 128 samples every 33 ms, about 11 times slower than
+the sound, so it gives the wave's shape, not its timing: a slow 6op attack changes
+shape later here than it sounds. If it falls silent while the voice still sounds,
+it is struck again. With reduced motion the wave jumps: full at a note, flat at the
+release, no accent, and it does not run on.
+
+In the browser preview, audio and screen are separate instances and the level does
+not reach the screen. There the height comes from the screen's engine: the wave
+holds while the note does, falls in 0.3 s after it, and kick, snare, hihat and modal
+die away by Morph, at times measured on the voice at note 60.
+
+Only the warp's threads answer a control at rest, and they show Harmonic: va and grain double each thread as
+their two oscillators part; wshp spaces the threads by the selected waveshaper's
+curve; fm shows four threads per harmonic of its modulator's ratio; add gathers
+them into bumps; wtbl shows eight threads per bank it reads, paired where the banks
+step; the later models part their threads as va does. Each thread lights from
+`#1E1E1E` to `#969696` where the wave swings past it. The wave's greys run from
+Harmonic's `#646464` through Timbre's `#969696` and Morph's `#CDCDCD` to white. The
+artwork is grayscale throughout, so the installer's grayscale option leaves it
+unchanged.
 
 The screen renders with engines of its own, kept off the GUI's stack (with
-dust's diffuser, 17.5 KB).
+dust's diffuser, 17.5 KB). While the wave shows, that is two engine blocks every
+33 ms, by calculation at most about 1% of the device's cycles. The benchmark leaves
+out graphics, so this has not been measured.
 
 ## Develop
 
@@ -95,8 +122,9 @@ On macOS, `--cxx "$(brew --prefix llvm)/bin/clang++"` (Homebrew `llvm` and `lld`
 cents, sound at every control corner, DC on the symmetric shapes,
 deterministic restarts, model changes and extreme pitches;
 `machines/weave/tests/display.cpp` checks valid frames and distinct outline
-points at every control corner, the shuttle's run, fabric rows, reduced motion,
-the pull arcs, the frame per model, the warp and which output is heard.
+points at every control corner, the wave at rest, struck, held and released, the
+drums' decay by Morph, the string's AUX, reduced motion, a track change, the wave
+following a voice rendering beside it, and the warp.
 `panel.svg.fragment`, `tables.h` and `tables.cpp` are generated: edit
 `tools/panel.py` or `tools/tables.py`, then run them (`--check` verifies).
 `tools/tables.py` holds the tables several engines share; each

@@ -3,6 +3,8 @@
 #include "core.h"
 
 namespace weave {
+Meter meter;
+
 void engine_init(Engines& e, u32 model, bool settle) {
     switch (model) {
         case kVirtualAnalog: e.virtual_analog.init(); break;

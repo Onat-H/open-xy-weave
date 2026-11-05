@@ -603,13 +603,13 @@
     "sharedBytes": 150584,
     "outputPeakQ31": 488570880,
     "display": {
-      "stateBytes": 320,
+      "stateBytes": 236,
       "stateAlignment": 4,
       "paths": 2,
       "points": 64,
-      "nodes": 130,
+      "nodes": 44,
       "texts": 16,
-      "palette": 4
+      "palette": 12
     }
   },
   "press": "page"
