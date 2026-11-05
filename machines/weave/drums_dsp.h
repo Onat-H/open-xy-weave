@@ -96,7 +96,7 @@ inline i32 tan_dirty(u32 f) {
 // FAST, per chunk: g in Q28 (at most 4.58).
 inline i32 tan_fast(u32 f) {
     const u32 x = f >> 1, x2 = static_cast<u32>(wide(x, x) >> 31);  // Q31
-    u64 t = 2713358080u + (wide(14975312896ull, x2) >> 31);           // 3.260e-1 pi^3 + 1.823e-1 pi^5 f^2, Q28
+    u64 t = 2713358080u + (wide(static_cast<u64>(14975312896ull), x2) >> 31);           // 3.260e-1 pi^3 + 1.823e-1 pi^5 f^2, Q28
     t = 843314880u + (wide(t, x2) >> 31);                              // pi + f^2 (...), Q28
     return static_cast<i32>(wide(t, x) >> 31);
 }
