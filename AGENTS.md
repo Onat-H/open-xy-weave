@@ -9,7 +9,8 @@ after every DSP change, and `tools/cycles`, a bench machine for the Blackfin. `m
 Plaits' models are in `core.h`, their calls in `core.cpp`; each engine says in its header comment what it
 ports and keeps its helpers in its group's namespace (`weave::chords` ...). The screen is one wave across the warp, in greys
 (README, Screen). Read README.md and use the [Open-XY SDK](https://github.com/etcetc000/open-xy)
-on `staging`, normally checked out beside this repository as `../open-xy`.
+normally checked out beside this repository as `../open-xy`, at the commit
+`.github/workflows/machine.yml` pins.
 Adjust that path if the user already has the SDK elsewhere.
 The OP-XY build links no libgcc helpers: use `fixed.h`'s `clz32` and `wide()`
 instead of `__builtin_clz` or 64-bit products, and check DSP changes with
@@ -74,7 +75,7 @@ instead of `__builtin_clz` or 64-bit products, and check DSP changes with
    [catalog submission](https://github.com/etcetc000/open-xy/blob/staging/docs/catalog.md#submit-a-machine).
    New or changed draft/published entries require the hardware `cpu` record for
    the exact pinned commit. A new machine revision needs a new measurement.
-   The catalog PR targets `staging` and changes only `catalog/machines.json`.
+   The catalog PR targets `main` and changes only `catalog/machines.json`.
 
 Keep generated outputs outside this repository. Firmware, stock content and
 firmware-containing packages must stay outside every checkout, even ignored

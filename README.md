@@ -7,7 +7,8 @@ in [machines/weave](machines/weave); [tools](tools) holds the table generator
 and the comparison with upstream Plaits, which the machine folder may not hold.
 
 "Mutable Instruments" is a registered trademark. Weave is not affiliated with
-or endorsed by Mutable Instruments; the name is used only to credit the original.
+or endorsed by Mutable Instruments or teenage engineering; the names are used only
+to credit the original and to name the instrument it runs on.
 
 ## Models
 
@@ -56,7 +57,8 @@ smoothed controls already at their values, as a running Plaits holds them.
 ## Screen
 
 One wave across the warp, drawn by [tools/panel.py](tools/panel.py) and moved by
-[display.cpp](machines/weave/display.cpp).
+[display.cpp](machines/weave/display.cpp). The model's name stays at the header's
+smaller 13 px on both pages, since names run to seven letters.
 
 The wave is the sound: the selected model's own engine, run at 1/64 cycle per
 sample and shaped as for a 55 Hz note, shows two cycles, OUT and AUX after
@@ -107,7 +109,7 @@ out graphics, so this has not been measured.
 ## Develop
 
 Keep the [SDK](https://github.com/etcetc000/open-xy) beside this repository as
-`../open-xy`, on `staging`. From this repository's root:
+`../open-xy`, at the commit `.github/workflows/machine.yml` pins. From this repository's root:
 
 ```sh
 python ../open-xy/sdk.py test --machine machines/weave --cxx clang++

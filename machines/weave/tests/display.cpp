@@ -10,6 +10,7 @@
 #include "../tables.cpp"
 #include "../engine.cpp"  // voices playing beside the screen, as on the device
 #include <cstdio>
+#include <cstring>
 
 namespace {
 int failures = 0;
@@ -264,6 +265,25 @@ void metered() {
 }
 
 void controls() {
+    // The model's name stays at 13 px on either page, in the row it belongs to.
+    Screen page_one(model_value(weave::kStringMachine), 0.5, 0.5, 0.5, 0.0);
+    page_one.frames(1);
+    check(std::strcmp(page_one.frame.texts[weave::kModelName].chars, "strmach") == 0 && page_one.frame.texts[weave::kEditedValue].chars[0] == 0 &&
+          page_one.frame.texts[weave::kModelName].scale == opxy::draw::unit, "the edited row's model name is not in its own 13 px slot");
+    Screen page_two(model_value(weave::kStringMachine), 0.5, 0.5, 0.5, 0.0);
+    page_two.input.shown[0] = 4;
+    page_two.frames(1);
+    check(page_two.frame.texts[weave::kModelName].chars[0] == 0 && std::strcmp(page_two.frame.texts[weave::kOtherValue].chars, "strmach") == 0 &&
+          page_two.frame.texts[weave::kOtherValue].scale == opxy::draw::unit, "the other row's model name is not at 13 px");
+    page_one.input.shown[0] = 4;  // moving to page 2, the name never grows
+    bool steady = true;
+    for (int f = 0; f < 15; ++f) {
+        page_one.frames(1);
+        steady = steady && (page_one.frame.texts[weave::kModelName].chars[0] ? page_one.frame.texts[weave::kModelName].scale
+                                                                              : page_one.frame.texts[weave::kOtherValue].scale) == opxy::draw::unit;
+    }
+    check(steady, "the model's name changes size as the page changes");
+
     // FM's warp counts its ratio: more threads for a higher modulator.
     Screen low(model_value(weave::kFm), 0.0, 0.5, 0.5, 0.0), high(model_value(weave::kFm), 1.0, 0.5, 0.5, 0.0);
     low.frames(1);

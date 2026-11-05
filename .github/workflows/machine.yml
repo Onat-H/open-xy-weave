@@ -6,8 +6,8 @@ on:
 permissions:
   contents: read
 env:
-  # Development follows staging; pin a compatible SDK commit for a release.
-  OPEN_XY_REF: staging
+  # The SDK commit this release is tested against (its main branch, SDK 1.9).
+  OPEN_XY_REF: 84915eca8c9a2d098cc4913e64df300d1c07c836
 jobs:
   machine:
     runs-on: ubuntu-latest

@@ -25,6 +25,7 @@
 <text id="weave_text_13" transform="matrix(1 0 0 1 185 33)" fill="#707070" font-family="UniversNextPro-Light" font-size="13px">-</text>
 <text id="weave_text_14" transform="matrix(1 0 0 1 305 33)" fill="#707070" font-family="UniversNextPro-Light" font-size="13px">-</text>
 <text id="weave_text_15" transform="matrix(1 0 0 1 425 33)" fill="#707070" font-family="UniversNextPro-Light" font-size="13px">-</text>
+<text id="weave_text_16" transform="matrix(1 0 0 1 65 17.4)" fill="#CBCBCB" font-family="UniversNextPro-Light" font-size="13px">-</text>
 <!-- Warp, harmonic #646464: 34 threads, paired for va. -->
 <path id="weave_node_10" transform="matrix(1 0 0 1 40 44)" d="M-0.6,0 L0.6,0 L0.6,170 L-0.6,170 Z" fill="#1E1E1E" stroke="#1E1E1E" stroke-width="0.2"/>
 <path id="weave_node_11" transform="matrix(1 0 0 1 40 44)" d="M-0.6,0 L0.6,0 L0.6,170 L-0.6,170 Z" fill="#1E1E1E" stroke="#1E1E1E" stroke-width="0.2"/>

@@ -14,6 +14,9 @@
 namespace weave {
 // Node numbers, as tools/panel.py lays out the artwork.
 const u32 kBar = 2, kWarp = 10, kWarpCount = 34;
+// Text slots, as tools/panel.py lays them out: the header's value on the edited
+// row and on the other row in the first column, and the model's name.
+const u32 kEditedValue = 4, kOtherValue = 12, kModelName = 16;
 // Palette entries: the wave at rest, quiet, sounding and struck, then the
 // warp's threads from dark to lit.
 const u32 kWaveRest = 0, kWaveQuiet = 1, kWaveSounding = 2, kWaveStruck = 3, kThreadDark = 4, kThreadShades = 8;
@@ -247,6 +250,14 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     draw::copy(values[5], draw::header_capacity, unipolar(input.slots[5]) >= kOne30 ? "on" : "off");
     const opxy::u8 slots[2][4] = {{0, 1, 2, 3}, {4, 5, 2, 3}};
     draw::page_header(state.header, input, frame, titles, values, kBar, slots);
+    // Model names run to seven letters, too wide for the edited row's 20 px
+    // value. They stay at the other row's 13 px on either page, in a slot of
+    // their own authored at that size where the row is edited.
+    const bool model_edited = state.header.position < draw::unit / 2;
+    const draw::Text edited = frame.texts[kEditedValue];
+    draw::text(frame, kModelName, edited.x, edited.y, draw::unit, model_edited ? values[0] : "");
+    if (model_edited) draw::text(frame, kEditedValue, edited.x, edited.y, edited.scale, "");
+    else frame.texts[kOtherValue].scale = draw::unit;
 
     const Controls controls = {unipolar(input.slots[1]), unipolar(input.slots[2]), unipolar(input.slots[3]),
                                kTriggerHigh, kAccent};
