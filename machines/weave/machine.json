@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sdk": "1.9",
+  "sdk": "^2.0",
   "kind": "synth",
   "description": "After Mutable Instruments Plaits: its macro-oscillator models in fixed point.",
   "sources": [

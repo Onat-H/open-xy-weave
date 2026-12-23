@@ -1,5 +1,5 @@
 #pragma once
-#include <opxy/page_header.hpp>
+#include <opxy/ui/PageHeader.hpp>
 
 namespace weave {
 // Matches resources.display in definition.json: paths, points, nodes, texts, palette.

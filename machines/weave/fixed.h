@@ -7,7 +7,7 @@
 //   amounts, gains, BLEP shapes     i32 Q31 (0..1 as 0..0x7fffffff)
 // Division has no instruction either: it appears only at waveform edges and
 // once per control block, never once per sample.
-#include <opxy/q31.hpp>
+#include <opxy/math/Q31.hpp>
 #include "tables.h"
 
 namespace weave {

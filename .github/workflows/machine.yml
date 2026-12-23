@@ -7,7 +7,7 @@ permissions:
   contents: read
 env:
   # The SDK commit this release is tested against (its main branch, SDK 1.9).
-  OPEN_XY_REF: 84915eca8c9a2d098cc4913e64df300d1c07c836
+  OPEN_XY_REF: e7097bbcaa525cb4422cd9380c1b9857d55a7843
 jobs:
   machine:
     runs-on: ubuntu-latest

@@ -238,16 +238,16 @@ inline void display_reset(DisplayState& state) {
     state.initialized = 0;
 }
 
-inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
+inline void display(DisplayState& state, const opxy::SynthScreenInput& input, Frame& frame) {
     const char* const titles[8] = {"Model", "Harmonic", "Timbre", "Morph", "Aux", "Eco", "", ""};
     char values[8][draw::header_capacity];
-    for (u32 i = 0; i < 8; ++i) draw::header_amount(values[i], draw::header_capacity, input.slots[i]);
-    const u32 model = model_from(input.slots[0]);
+    for (u32 i = 0; i < 8; ++i) draw::header_amount(values[i], draw::header_capacity, input.slots()[i]);
+    const u32 model = model_from(input.slots()[0]);
     const char* const models[kModels] = {"va", "wshp", "fm", "grain", "add", "wtbl", "chord", "speech",
                                          "swarm", "noise", "dust", "string", "modal", "kick", "snare", "hihat",
                                          "vcf", "pd", "6op 1", "6op 2", "6op 3", "terrain", "strmach", "chip"};
     draw::copy(values[0], draw::header_capacity, models[model]);
-    draw::copy(values[5], draw::header_capacity, unipolar(input.slots[5]) >= kOne30 ? "on" : "off");
+    draw::copy(values[5], draw::header_capacity, unipolar(input.slots()[5]) >= kOne30 ? "on" : "off");
     const opxy::u8 slots[2][4] = {{0, 1, 2, 3}, {4, 5, 2, 3}};
     draw::page_header(state.header, input, frame, titles, values, kBar, slots);
     // Model names run to seven letters, too wide for the edited row's 20 px
@@ -259,12 +259,12 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     if (model_edited) draw::text(frame, kEditedValue, edited.x, edited.y, edited.scale, "");
     else frame.texts[kOtherValue].scale = draw::unit;
 
-    const Controls controls = {unipolar(input.slots[1]), unipolar(input.slots[2]), unipolar(input.slots[3]),
+    const Controls controls = {unipolar(input.slots()[1]), unipolar(input.slots()[2]), unipolar(input.slots()[3]),
                                kTriggerHigh, kAccent};
-    const i32 aux_mix = unipolar(input.slots[4]);
-    const bool fresh = !state.initialized || state.track != input.track;
-    const bool still = input.reduced_motion != 0;
-    const i32 dt = fresh ? 0 : draw::clamp(input.elapsed, 0, 205);  // at most 0.2 s a frame
+    const i32 aux_mix = unipolar(input.slots()[4]);
+    const bool fresh = !state.initialized || state.track != input.track().firmwareIndex();
+    const bool still = input.reducedMotion() != 0;
+    const i32 dt = fresh ? 0 : draw::clamp(input.elapsed(), 0, 205);  // at most 0.2 s a frame
     state.notes.update(input);
 
     // What changed: a note, a control, the model.
@@ -289,10 +289,10 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         state.hit_time = 1 << 20;
         state.live = 0;
         state.since = 0;
-        state.note_serial = input.note_serial;
+        state.note_serial = input.noteSerial();
     }
-    const bool note = !fresh && input.track < 8 && input.note_serial != state.note_serial;
-    state.note_serial = input.note_serial;
+    const bool note = !fresh && input.track().firmwareIndex() < 8 && input.noteSerial() != state.note_serial;
+    state.note_serial = input.noteSerial();
     if (note) {
         state.level = kFull;
         state.hit = still ? 0 : draw::unit;
@@ -303,7 +303,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // released. Without the voices' level it also falls as fast as the model's
     // own sound dies away, as far as that is known. Without note activity, a
     // note counts as held for 0.3 s.
-    const bool held = input.held_notes <= 128 ? input.held_notes != 0 : state.hit_time < 307;
+    const bool held = input.heldNotes().valueOr(opxy::draw::notes_unavailable) <= 128 ? input.heldNotes().valueOr(opxy::draw::notes_unavailable) != 0 : state.hit_time < 307;
     if (!note) {
         state.hit_time = minimum(state.hit_time + dt, 1 << 20);
         if (still) {
@@ -336,7 +336,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // A note strikes at once, ahead of the voices' first block.
     if (note && metered) state.loud = maximum(state.loud, state.peak << 7);
     state.initialized = 1;
-    state.track = input.track;
+    state.track = input.track().firmwareIndex();
 
     // The wave: the window's shape at the height of what sounds, with the
     // accent on top.
@@ -358,7 +358,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     const u32 wave_shade = swing < 4 * draw::unit ? kWaveRest : state.hit > 409 ? kWaveStruck
                          : swing >= 24 * draw::unit ? kWaveSounding : kWaveQuiet;
     for (u32 half = 0; half < 2; ++half)
-        draw::place(frame, half, kOrigins[half] * draw::unit, kCentre * draw::unit, 2 * draw::unit, wave_shade, draw::stroke);
+        draw::place(frame, half, kOrigins[half] * draw::unit, kCentre * draw::unit, 2 * draw::unit, wave_shade, draw::Paint::stroke);
 
     // The warp: Harmonic spaces the threads; each lights where the wave swings past it.
     i32 warp_xs[kWarpCount];
@@ -374,7 +374,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         const i32 lit = minimum(swing * static_cast<i32>(kThreadShades) / (kReach * draw::unit) + accent,
                                 static_cast<i32>(kThreadShades) - 1);
         draw::place(frame, kWarp + k, warp_xs[k], kTop * draw::unit, draw::unit, kThreadDark + static_cast<u32>(lit),
-                    draw::fill_and_stroke);
+                    draw::Paint::fill_and_stroke);
     }
 }
 }
