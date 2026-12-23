@@ -76,7 +76,7 @@ struct Screen {
         weave::display_reset(state);
     }
     void frames(unsigned count) {
-        for (unsigned i = 0; i < count; ++i) weave::display(state, input, frame);
+        for (unsigned i = 0; i < count; ++i) weave::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     }
     // About a second of frames.
     void second() { frames(60); }

@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "weave",
   "name": "Weave",
   "parameters": [
@@ -10,33 +10,107 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "va",
-          "wshp",
-          "fm",
-          "grain",
-          "add",
-          "wtbl",
-          "chord",
-          "speech",
-          "swarm",
-          "noise",
-          "dust",
-          "string",
-          "modal",
-          "kick",
-          "snare",
-          "hihat",
-          "vcf",
-          "pd",
-          "6op 1",
-          "6op 2",
-          "6op 3",
-          "terrain",
-          "strmach",
-          "chip"
+          {
+            "id": "va",
+            "label": "va"
+          },
+          {
+            "id": "wshp",
+            "label": "wshp"
+          },
+          {
+            "id": "fm",
+            "label": "fm"
+          },
+          {
+            "id": "grain",
+            "label": "grain"
+          },
+          {
+            "id": "add",
+            "label": "add"
+          },
+          {
+            "id": "wtbl",
+            "label": "wtbl"
+          },
+          {
+            "id": "chord",
+            "label": "chord"
+          },
+          {
+            "id": "speech",
+            "label": "speech"
+          },
+          {
+            "id": "swarm",
+            "label": "swarm"
+          },
+          {
+            "id": "noise",
+            "label": "noise"
+          },
+          {
+            "id": "dust",
+            "label": "dust"
+          },
+          {
+            "id": "string",
+            "label": "string"
+          },
+          {
+            "id": "modal",
+            "label": "modal"
+          },
+          {
+            "id": "kick",
+            "label": "kick"
+          },
+          {
+            "id": "snare",
+            "label": "snare"
+          },
+          {
+            "id": "hihat",
+            "label": "hihat"
+          },
+          {
+            "id": "vcf",
+            "label": "vcf"
+          },
+          {
+            "id": "pd",
+            "label": "pd"
+          },
+          {
+            "id": "choice18",
+            "label": "6op 1"
+          },
+          {
+            "id": "choice19",
+            "label": "6op 2"
+          },
+          {
+            "id": "choice20",
+            "label": "6op 3"
+          },
+          {
+            "id": "terrain",
+            "label": "terrain"
+          },
+          {
+            "id": "strmach",
+            "label": "strmach"
+          },
+          {
+            "id": "chip",
+            "label": "chip"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 0,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "harmonics",
@@ -47,7 +121,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 1,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "timbre",
@@ -58,7 +134,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 2,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "morph",
@@ -69,7 +147,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 3,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "aux",
@@ -81,7 +161,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 4,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "eco",
@@ -91,11 +173,19 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "off",
-          "on"
+          {
+            "id": "off",
+            "label": "off"
+          },
+          {
+            "id": "on",
+            "label": "on"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 5,
+      "unit": "none",
+      "caption": "enumLabel"
     }
   ],
   "presets": {
@@ -612,5 +702,68 @@
       "palette": 12
     }
   },
-  "press": "page"
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "model",
+        false,
+        [
+          "va",
+          "wshp",
+          "fm",
+          "grain",
+          "add",
+          "wtbl",
+          "chord",
+          "speech",
+          "swarm",
+          "noise",
+          "dust",
+          "string",
+          "modal",
+          "kick",
+          "snare",
+          "hihat",
+          "vcf",
+          "pd",
+          "choice18",
+          "choice19",
+          "choice20",
+          "terrain",
+          "strmach",
+          "chip"
+        ]
+      ],
+      [
+        "harmonics",
+        false,
+        []
+      ],
+      [
+        "timbre",
+        false,
+        []
+      ],
+      [
+        "morph",
+        false,
+        []
+      ],
+      [
+        "aux",
+        false,
+        []
+      ],
+      [
+        "eco",
+        false,
+        [
+          "off",
+          "on"
+        ]
+      ]
+    ],
+    "shift": []
+  }
 }
